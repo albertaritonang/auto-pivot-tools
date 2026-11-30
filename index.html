@@ -165,13 +165,13 @@
                 </div>
             </div>
             <nav id="ihNav" class="hidden max-w-[1400px] mx-auto px-4 sm:px-7 pb-2 flex gap-1 overflow-x-auto" aria-label="Topik">
+                <a class="navlink" href="#sec-voc" style="--accent:#9a1b4b"><span class="dot"></span>Suara pelanggan (AI)</a>
                 <a class="navlink" href="#sec-assisted" style="--accent:#13265c"><span class="dot"></span>Assisted CTP</a>
                 <a class="navlink" href="#sec-lokasi" style="--accent:#e4002b"><span class="dot"></span><span data-t="nav_lokasi">Lokasi CC & E-Care</span></a>
                 <a id="ihNavSource" class="navlink" href="#sec-source" style="--accent:#7c3aed"><span class="dot"></span>Per source</a>
                 <a class="navlink" href="#sec-journey" style="--accent:#d97706"><span class="dot"></span>Journey per CTP</a>
                 <a class="navlink" href="#sec-wilayah" style="--accent:#12a594"><span class="dot"></span><span data-t="nav_wilayah">Area, Region & Branch</span></a>
                 <a class="navlink" href="#sec-grapari" style="--accent:#2f6fde"><span class="dot"></span>GraPARI TOMO & MOMO</a>
-                <a class="navlink" href="#sec-voc" style="--accent:#9a1b4b"><span class="dot"></span>Suara pelanggan (AI)</a>
             </nav>
         </div>
 
@@ -187,6 +187,88 @@
             </div>
 
             <div id="ihContent" class="hidden space-y-8">
+
+                <!-- ============ 0. Suara pelanggan (Chat AI free text) ============ -->
+                <section id="sec-voc" class="topic space-y-4" style="--accent:#9a1b4b">
+                    <div class="topic-head"><span class="tag"></span>
+                        <div><h2>Suara pelanggan — ringkas free text dengan AI</h2>
+                        <p>Saring komentar free text, lalu tanya AI: keluhan utama, hal yang dipuji, atau usulan perbaikan. Ikut periode dan basis responden di bagian atas. Nomor 9 digit ke atas dan email sudah disamarkan sebelum dikirim ke AI.</p></div>
+                    </div>
+                    <div id="vocMissing" class="hidden card p-6 text-sm text-[var(--muted)]"></div>
+                    <div id="vocWrap" class="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
+                        <!-- Filter & ringkasan angka -->
+                        <div class="card p-5 space-y-4">
+                            <div>
+                                <span class="ctl-label">Kategori NPS</span>
+                                <div class="seg flex-wrap" role="group" aria-label="Kategori NPS komentar">
+                                    <button id="vocNps0" aria-pressed="true" onclick="ihSet({vocNps:0})">Semua</button>
+                                    <button id="vocNps3" aria-pressed="false" onclick="ihSet({vocNps:3})">Detractor</button>
+                                    <button id="vocNps2" aria-pressed="false" onclick="ihSet({vocNps:2})">Passive</button>
+                                    <button id="vocNps1" aria-pressed="false" onclick="ihSet({vocNps:1})">Promotor</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div><label class="ctl-label" for="vocCtp">CTP</label>
+                                    <select id="vocCtp" class="ctl w-full" onchange="ihSet({vocCtp:this.value === 'all' ? 'all' : +this.value})">
+                                        <option value="all">Semua (termasuk non-Assisted)</option>
+                                        <option value="0">Assisted</option>
+                                        <option value="1">Call Center</option>
+                                        <option value="2">GraPARI</option>
+                                        <option value="3" data-t="ctp3">E-Care</option>
+                                    </select></div>
+                                <div id="vocSrcWrap"><label class="ctl-label" for="vocSrc">Source</label>
+                                    <select id="vocSrc" class="ctl w-full" onchange="ihSet({vocSrc:+this.value})"></select></div>
+                                <div><label class="ctl-label" for="vocJourney">Journey</label>
+                                    <select id="vocJourney" class="ctl w-full" onchange="ihSet({vocJourney:+this.value})"></select></div>
+                                <div><label class="ctl-label" for="vocArea">Area</label>
+                                    <select id="vocArea" class="ctl w-full" onchange="ihSet({vocArea:+this.value})"></select></div>
+                                <div><label class="ctl-label" for="vocRegion">Region</label>
+                                    <select id="vocRegion" class="ctl w-full" onchange="ihSet({vocRegion:+this.value})"></select></div>
+                                <div><label class="ctl-label" for="vocQ">Kata kunci (pisah koma)</label>
+                                    <input id="vocQ" type="search" class="ctl w-full" placeholder="teknisi, lemot, tagihan" oninput="ihSet({vocQ:this.value})"></div>
+                            </div>
+                            <div id="vocStats"></div>
+                            <div>
+                                <h3 class="font-bold text-sm">Komentar yang paling sering muncul</h3>
+                                <p class="text-xs text-[var(--muted)] mb-1">Hitungan persis dari semua komentar sesuai filter, tanpa AI.</p>
+                                <ul id="vocTop" class="voc-top"></ul>
+                            </div>
+                        </div>
+                        <!-- Chat -->
+                        <div class="card flex flex-col overflow-hidden">
+                            <div class="px-5 py-4 border-b border-[var(--line)] flex flex-wrap items-center gap-3">
+                                <h3 class="font-bold mr-auto">Chat AI</h3>
+                                <label class="text-sm text-[var(--muted)] flex items-center gap-2" for="vocMode">Kedalaman
+                                    <select id="vocMode" class="ctl py-1.5 text-sm">
+                                        <option value="quick">Cepat · 1 sampel</option>
+                                        <option value="deep">Mendalam · 4 sampel</option>
+                                    </select></label>
+                                <button onclick="vocResetChat()" class="text-sm font-semibold text-[var(--muted)] hover:text-[var(--ink)]">Mulai ulang</button>
+                                <button onclick="vocToggleSettings()" class="text-sm font-semibold text-[var(--navy)] hover:underline" aria-controls="vocSettings">Pengaturan AI</button>
+                            </div>
+                            <div id="vocSettings" class="hidden px-5 py-4 bg-[#fbfbfd] border-b border-[var(--line)] space-y-2 text-sm">
+                                <p class="text-[var(--muted)]">API key hanya perlu diisi kalau dashboard dibuka di luar Claude (file HTML di laptop atau server sendiri). Kalau dibuka di dalam Claude, biarkan kosong.</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input id="vocKey" type="password" autocomplete="off" placeholder="sk-ant-…" class="ctl w-72">
+                                    <label class="flex items-center gap-2 text-[var(--muted)]"><input id="vocRemember" type="checkbox" class="w-4 h-4"> Ingat di browser ini</label>
+                                    <button onclick="vocSaveKey()" class="px-4 py-2 rounded-xl bg-[var(--navy-deep)] text-white font-semibold">Simpan</button>
+                                </div>
+                                <p id="vocKeyStatus" class="text-xs text-[var(--muted)]"></p>
+                            </div>
+                            <div id="vocFilterNote" class="hidden px-5 py-2 bg-[#fff6d6] text-sm text-[#7a5a05] border-b border-[#f1e2a6]">Filter berubah. Pertanyaan berikutnya memakai komentar sesuai filter baru dan percakapan dimulai ulang.</div>
+                            <div id="vocLog" class="voc-log flex-1 overflow-y-auto p-5 space-y-4 min-h-[340px] max-h-[620px]" aria-live="polite"></div>
+                            <div class="px-5 pt-3 flex flex-wrap gap-2" id="vocChips"></div>
+                            <div class="p-5 pt-3 flex gap-2 items-end">
+                                <label for="vocInput" class="sr-only">Pertanyaan untuk AI</label>
+                                <textarea id="vocInput" rows="2" class="ctl flex-1 resize-none" placeholder="Tanya tentang komentar pelanggan… (Enter kirim, Shift+Enter baris baru)"></textarea>
+                                <button id="vocSendBtn" onclick="vocSend()" class="voc-send px-5 py-3 rounded-xl bg-[var(--red)] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">Kirim</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </section>
 
                 <!-- ============ 1. Assisted CTP ============ -->
                 <section id="sec-assisted" class="topic space-y-4" style="--accent:#13265c">
@@ -364,87 +446,6 @@
                   </div>
                 </section>
 
-                <!-- ============ 7. Suara pelanggan (Chat AI free text) ============ -->
-                <section id="sec-voc" class="topic space-y-4" style="--accent:#9a1b4b">
-                    <div class="topic-head"><span class="tag"></span>
-                        <div><h2>Suara pelanggan — ringkas free text dengan AI</h2>
-                        <p>Saring komentar free text, lalu tanya AI: keluhan utama, hal yang dipuji, atau usulan perbaikan. Ikut periode dan basis responden di bagian atas. Nomor 8 digit ke atas dan email sudah disamarkan sebelum dikirim ke AI.</p></div>
-                    </div>
-                    <div id="vocMissing" class="hidden card p-6 text-sm text-[var(--muted)]"></div>
-                    <div id="vocWrap" class="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
-                        <!-- Filter & ringkasan angka -->
-                        <div class="card p-5 space-y-4">
-                            <div>
-                                <span class="ctl-label">Kategori NPS</span>
-                                <div class="seg flex-wrap" role="group" aria-label="Kategori NPS komentar">
-                                    <button id="vocNps0" aria-pressed="true" onclick="ihSet({vocNps:0})">Semua</button>
-                                    <button id="vocNps3" aria-pressed="false" onclick="ihSet({vocNps:3})">Detractor</button>
-                                    <button id="vocNps2" aria-pressed="false" onclick="ihSet({vocNps:2})">Passive</button>
-                                    <button id="vocNps1" aria-pressed="false" onclick="ihSet({vocNps:1})">Promotor</button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div><label class="ctl-label" for="vocCtp">CTP</label>
-                                    <select id="vocCtp" class="ctl w-full" onchange="ihSet({vocCtp:this.value === 'all' ? 'all' : +this.value})">
-                                        <option value="all">Semua (termasuk non-Assisted)</option>
-                                        <option value="0">Assisted</option>
-                                        <option value="1">Call Center</option>
-                                        <option value="2">GraPARI</option>
-                                        <option value="3" data-t="ctp3">E-Care</option>
-                                    </select></div>
-                                <div id="vocSrcWrap"><label class="ctl-label" for="vocSrc">Source</label>
-                                    <select id="vocSrc" class="ctl w-full" onchange="ihSet({vocSrc:+this.value})"></select></div>
-                                <div><label class="ctl-label" for="vocJourney">Journey</label>
-                                    <select id="vocJourney" class="ctl w-full" onchange="ihSet({vocJourney:+this.value})"></select></div>
-                                <div><label class="ctl-label" for="vocArea">Area</label>
-                                    <select id="vocArea" class="ctl w-full" onchange="ihSet({vocArea:+this.value})"></select></div>
-                                <div><label class="ctl-label" for="vocRegion">Region</label>
-                                    <select id="vocRegion" class="ctl w-full" onchange="ihSet({vocRegion:+this.value})"></select></div>
-                                <div><label class="ctl-label" for="vocQ">Kata kunci (pisah koma)</label>
-                                    <input id="vocQ" type="search" class="ctl w-full" placeholder="teknisi, lemot, tagihan" oninput="ihSet({vocQ:this.value})"></div>
-                            </div>
-                            <div id="vocStats"></div>
-                            <div>
-                                <h3 class="font-bold text-sm">Komentar yang paling sering muncul</h3>
-                                <p class="text-xs text-[var(--muted)] mb-1">Hitungan persis dari semua komentar sesuai filter, tanpa AI.</p>
-                                <ul id="vocTop" class="voc-top"></ul>
-                            </div>
-                        </div>
-                        <!-- Chat -->
-                        <div class="card flex flex-col overflow-hidden">
-                            <div class="px-5 py-4 border-b border-[var(--line)] flex flex-wrap items-center gap-3">
-                                <h3 class="font-bold mr-auto">Chat AI</h3>
-                                <label class="text-sm text-[var(--muted)] flex items-center gap-2" for="vocMode">Kedalaman
-                                    <select id="vocMode" class="ctl py-1.5 text-sm">
-                                        <option value="quick">Cepat · 1 sampel</option>
-                                        <option value="deep">Mendalam · 4 sampel</option>
-                                    </select></label>
-                                <button onclick="vocResetChat()" class="text-sm font-semibold text-[var(--muted)] hover:text-[var(--ink)]">Mulai ulang</button>
-                                <button onclick="vocToggleSettings()" class="text-sm font-semibold text-[var(--navy)] hover:underline" aria-controls="vocSettings">Pengaturan AI</button>
-                            </div>
-                            <div id="vocSettings" class="hidden px-5 py-4 bg-[#fbfbfd] border-b border-[var(--line)] space-y-2 text-sm">
-                                <p class="text-[var(--muted)]">API key hanya perlu diisi kalau dashboard dibuka di luar Claude (file HTML di laptop atau server sendiri). Kalau dibuka di dalam Claude, biarkan kosong.</p>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <input id="vocKey" type="password" autocomplete="off" placeholder="sk-ant-…" class="ctl w-72">
-                                    <label class="flex items-center gap-2 text-[var(--muted)]"><input id="vocRemember" type="checkbox" class="w-4 h-4"> Ingat di browser ini</label>
-                                    <button onclick="vocSaveKey()" class="px-4 py-2 rounded-xl bg-[var(--navy-deep)] text-white font-semibold">Simpan</button>
-                                </div>
-                                <p id="vocKeyStatus" class="text-xs text-[var(--muted)]"></p>
-                            </div>
-                            <div id="vocFilterNote" class="hidden px-5 py-2 bg-[#fff6d6] text-sm text-[#7a5a05] border-b border-[#f1e2a6]">Filter berubah. Pertanyaan berikutnya memakai komentar sesuai filter baru dan percakapan dimulai ulang.</div>
-                            <div id="vocLog" class="voc-log flex-1 overflow-y-auto p-5 space-y-4 min-h-[340px] max-h-[620px]" aria-live="polite"></div>
-                            <div class="px-5 pt-3 flex flex-wrap gap-2" id="vocChips"></div>
-                            <div class="p-5 pt-3 flex gap-2 items-end">
-                                <label for="vocInput" class="sr-only">Pertanyaan untuk AI</label>
-                                <textarea id="vocInput" rows="2" class="ctl flex-1 resize-none" placeholder="Tanya tentang komentar pelanggan… (Enter kirim, Shift+Enter baris baru)"></textarea>
-                                <button id="vocSendBtn" onclick="vocSend()" class="voc-send px-5 py-3 rounded-xl bg-[var(--red)] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">Kirim</button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-    </section>
 
     <script id="ihWorkerSrc" type="text/plain">
 /* ===== IndiHome streaming parser (Web Worker) ===== */
@@ -3072,6 +3073,7 @@ ${m.top.map(([t, c]) => `- "${IH.texts[t]}" — ${c} kali`).join('\n')}`;
             } catch (err) {
                 bubble.classList.add('is-error');
                 bubble.textContent = err && err.message ? err.message : String(err);
+                if (!vocApiKey && document.getElementById('vocSettings').classList.contains('hidden')) vocToggleSettings();
             } finally {
                 vocBusy(false);
             }
