@@ -259,12 +259,27 @@
                                 <button onclick="vocResetChat()" class="text-sm font-semibold text-[var(--muted)] hover:text-[var(--ink)]">Mulai ulang</button>
                                 <button onclick="vocToggleSettings()" class="text-sm font-semibold text-[var(--navy)] hover:underline" aria-controls="vocSettings">Pengaturan AI</button>
                             </div>
-                            <div id="vocSettings" class="hidden px-5 py-4 bg-[#fbfbfd] border-b border-[var(--line)] space-y-2 text-sm">
-                                <p class="text-[var(--muted)]">API key hanya perlu diisi kalau dashboard dibuka di luar Claude (file HTML di laptop atau server sendiri). Kalau dibuka di dalam Claude, biarkan kosong.</p>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <input id="vocKey" type="password" autocomplete="off" placeholder="sk-ant-…" class="ctl w-72">
+                            <div id="vocSettings" class="hidden px-5 py-4 bg-[#fbfbfd] border-b border-[var(--line)] space-y-3 text-sm">
+                                <div class="flex flex-wrap items-end gap-3">
+                                    <div><label class="ctl-label" for="vocProvider">Penyedia AI</label>
+                                        <select id="vocProvider" class="ctl" onchange="vocOnProvider()">
+                                            <option value="gemini">Google Gemini</option>
+                                            <option value="claude">Anthropic Claude</option>
+                                        </select></div>
+                                    <div id="vocGemModelWrap"><label class="ctl-label" for="vocGemModel">Model Gemini</label>
+                                        <select id="vocGemModel" class="ctl">
+                                            <option value="gemini-3.5-flash">Flash · cepat (disarankan)</option>
+                                            <option value="gemini-flash-latest">Flash terbaru · kadang sibuk</option>
+                                            <option value="gemini-flash-lite-latest">Flash Lite · paling hemat</option>
+                                            <option value="gemini-pro-latest">Pro · lebih teliti (biasanya perlu akun berbayar)</option>
+                                        </select></div>
+                                    <div class="flex-1 min-w-[240px]"><label class="ctl-label" for="vocKey">API key</label>
+                                        <input id="vocKey" type="password" autocomplete="off" placeholder="Tempel API key Gemini" class="ctl w-full"></div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3">
                                     <label class="flex items-center gap-2 text-[var(--muted)]"><input id="vocRemember" type="checkbox" class="w-4 h-4"> Ingat di browser ini</label>
                                     <button onclick="vocSaveKey()" class="px-4 py-2 rounded-xl bg-[var(--navy-deep)] text-white font-semibold">Simpan</button>
+                                    <button onclick="vocTestKey()" class="px-4 py-2 rounded-xl border border-[var(--line)] bg-white font-semibold">Tes koneksi</button>
                                 </div>
                                 <p id="vocKeyStatus" class="text-xs text-[var(--muted)]"></p>
                             </div>
@@ -2780,8 +2795,9 @@ self.onmessage = async (e) => {
         // Mode cepat: 1 sampel (±45 rb karakter). Mode mendalam: 4 sampel berbeda
         // dikelompokkan per tema dulu, lalu digabung untuk menjawab.
         // =====================================================================
-        const VOC_MODEL = 'claude-sonnet-4-6';
+        const VOC_MODEL = 'claude-sonnet-4-6';                 // dipakai bila penyedia = Claude
         const VOC_KEY_STORE = 'tnps_voc_api_key';
+        const VOC_CFG_STORE = 'tnps_voc_cfg';                    // { provider, gemModel }
         const VOC_NPS = ['Semua', 'Promotor', 'Passive', 'Detractor'];
         const VOC_TAG = ['', 'PRO', 'PAS', 'DET'];
         const VOC_CHIPS = [
@@ -2803,6 +2819,11 @@ Aturan:
 
         let vocApiKey = '';
         try { vocApiKey = localStorage.getItem(VOC_KEY_STORE) || ''; } catch (e) {}
+        // Kunci Gemini diawali "AIza" atau "AQ."; kunci Claude diawali "sk-ant-"
+        const vocGuessProvider = k => /^sk-ant-/.test(k) ? 'claude' : (k ? 'gemini' : null);
+        const vocCfg = { provider: vocGuessProvider(vocApiKey) || 'gemini', gemModel: 'gemini-3.5-flash' };
+        try { Object.assign(vocCfg, JSON.parse(localStorage.getItem(VOC_CFG_STORE) || '{}')); } catch (e) {}
+        const vocModelLabel = () => vocCfg.provider === 'gemini' ? (vocCfg.lastModel || vocCfg.gemModel) : VOC_MODEL;
         const vocChat = { history: [], ctx: null, busy: false };
         let vocMemo = { key: null, m: null };
         let vocViewOpen = false;
@@ -2993,12 +3014,62 @@ ${m.top.map(([t, c]) => `- "${IH.texts[t]}" — ${c} kali`).join('\n')}`;
             }
             return {
                 system: `${VOC_SYS}\n\n${scope}\n\n${body}`,
-                meta: `Sampel ${ihFmt(used)} dari ${ihFmt(m.rows.length)} komentar · mode ${mode === 'deep' ? 'mendalam' : 'cepat'}`
+                meta: `Sampel ${ihFmt(used)} dari ${ihFmt(m.rows.length)} komentar · mode ${mode === 'deep' ? 'mendalam' : 'cepat'} · ${vocModelLabel()}`
             };
         }
 
         // ---------- Panggilan API ----------
         async function vocCall(system, messages) {
+            return vocCfg.provider === 'gemini' ? vocCallGemini(system, messages) : vocCallClaude(system, messages);
+        }
+
+        async function vocCallGemini(system, messages) {
+            if (!vocApiKey) throw new Error('API key Gemini belum diisi. Buka Pengaturan AI, tempel key, lalu klik Simpan.');
+            const body = {
+                systemInstruction: { parts: [{ text: system }] },
+                contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+                generationConfig: { maxOutputTokens: 8192, temperature: 0.3 }   // longgar: model Gemini terbaru juga memakai token untuk "berpikir"
+            };
+            // Server Gemini kadang sibuk (503) atau kuota model habis (429) / model tidak tersedia (404):
+            // ulangi sekali, lalu pindah ke model cadangan
+            const models = [vocCfg.gemModel, 'gemini-3.5-flash', 'gemini-flash-lite-latest'].filter((m, i, arr) => arr.indexOf(m) === i);
+            let res, usedModel;
+            outer: for (const model of models) {
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    usedModel = model;
+                    try {
+                        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+                            { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vocApiKey }, body: JSON.stringify(body) });
+                    } catch (e) {
+                        throw new Error('Tidak bisa terhubung ke generativelanguage.googleapis.com. Periksa koneksi internet atau proxy/firewall kantor.');
+                    }
+                    if (res.ok || ![500, 503, 429, 404].includes(res.status)) break outer;
+                    if (res.status === 429 || res.status === 404) break;          // langsung ke model cadangan
+                    if (attempt < 1) await new Promise(r => setTimeout(r, 2500));
+                }
+            }
+            if (res.status === 503 || res.status === 500) throw new Error('Server Gemini sedang sibuk. Tunggu 1–2 menit lalu coba lagi.');
+            vocCfg.lastModel = usedModel;
+            const data = await res.json().catch(() => null);
+            if (!res.ok) {
+                const msg = (data && data.error && data.error.message) || '';
+                if (res.status === 400 && /api key/i.test(msg)) throw new Error('API key Gemini tidak valid. Periksa lagi di Pengaturan AI.');
+                if (res.status === 403) throw new Error('API key Gemini ditolak (403). Pastikan Generative Language API aktif untuk key ini. ' + msg);
+                if (res.status === 404) throw new Error(`Model ${vocCfg.gemModel} tidak tersedia untuk key ini. Pilih model lain di Pengaturan AI.`);
+                if (res.status === 429) throw new Error('Kuota Gemini habis atau terlalu banyak permintaan. Tunggu sebentar, pakai mode Cepat, atau ganti ke model Flash Lite.');
+                throw new Error(msg || `Permintaan Gemini gagal (HTTP ${res.status}).`);
+            }
+            const cand = data && data.candidates && data.candidates[0];
+            const text = cand && cand.content && cand.content.parts ? cand.content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('\n').trim() : '';
+            if (!text) {
+                const why = (cand && cand.finishReason) || (data && data.promptFeedback && data.promptFeedback.blockReason) || 'tanpa alasan';
+                throw new Error(why === 'MAX_TOKENS' ? 'Jawaban Gemini terpotong karena terlalu panjang. Coba persempit pertanyaan.'
+                    : `Gemini tidak memberi jawaban (${why}). Coba ulangi atau ubah pertanyaan.`);
+            }
+            return text;
+        }
+
+        async function vocCallClaude(system, messages) {
             const headers = { 'Content-Type': 'application/json' };
             if (vocApiKey) Object.assign(headers, { 'x-api-key': vocApiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
             let res;
@@ -3014,7 +3085,7 @@ ${m.top.map(([t, c]) => `- "${IH.texts[t]}" — ${c} kali`).join('\n')}`;
             }
             const data = await res.json().catch(() => null);
             if (!res.ok) {
-                if (res.status === 401) throw new Error('API key tidak valid atau belum diisi. Buka Pengaturan AI.');
+                if (res.status === 401) throw new Error('API key Claude tidak valid atau belum diisi. Buka Pengaturan AI.');
                 if (res.status === 429) throw new Error('Batas pemakaian API tercapai. Tunggu sebentar lalu coba lagi.');
                 throw new Error((data && data.error && data.error.message) || `Permintaan gagal (HTTP ${res.status}).`);
             }
@@ -3023,7 +3094,7 @@ ${m.top.map(([t, c]) => `- "${IH.texts[t]}" — ${c} kali`).join('\n')}`;
 
         // ---------- Tampilan chat ----------
         function vocMd(src) {
-            const inline = t => ihEsc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+            const inline = t => ihEsc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
             const out = []; let list = null;
             const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
             String(src || '').split(/\r?\n/).forEach(line => {
@@ -3116,27 +3187,55 @@ ${m.top.map(([t, c]) => `- "${IH.texts[t]}" — ${c} kali`).join('\n')}`;
         }
 
         // ---------- Pengaturan API key ----------
-        function vocKeyStatus() {
+        function vocKeyStatus(msg) {
             const el = document.getElementById('vocKeyStatus');
+            if (msg) { el.textContent = msg; return; }
+            const prov = vocCfg.provider === 'gemini' ? 'Gemini' : 'Claude';
             el.textContent = vocApiKey
-                ? 'Memakai API key kamu. Kunci hanya tersimpan di browser ini; jangan simpan di komputer bersama.'
-                : 'Tanpa API key: hanya berjalan bila dashboard dibuka di dalam Claude.';
+                ? `Aktif: ${prov} (${vocModelLabel()}). Key hanya tersimpan di browser ini; jangan simpan di komputer bersama.`
+                : vocCfg.provider === 'gemini' ? 'Isi API key Gemini (dari aistudio.google.com) lalu klik Simpan.'
+                : 'Tanpa API key: Claude hanya berjalan bila dashboard dibuka di dalam Claude.';
+        }
+        function vocOnProvider() {
+            const p = document.getElementById('vocProvider').value;
+            document.getElementById('vocGemModelWrap').classList.toggle('hidden', p !== 'gemini');
+            document.getElementById('vocKey').placeholder = p === 'gemini' ? 'Tempel API key Gemini' : 'sk-ant-…';
         }
         function vocToggleSettings() {
             const p = document.getElementById('vocSettings');
             p.classList.toggle('hidden');
             document.getElementById('vocKey').value = vocApiKey;
+            document.getElementById('vocProvider').value = vocCfg.provider;
+            document.getElementById('vocGemModel').value = vocCfg.gemModel;
+            vocOnProvider();
             let remembered = false; try { remembered = !!localStorage.getItem(VOC_KEY_STORE); } catch (e) {}
             document.getElementById('vocRemember').checked = remembered;
             vocKeyStatus();
         }
         function vocSaveKey() {
             vocApiKey = document.getElementById('vocKey').value.trim();
+            let prov = document.getElementById('vocProvider').value;
+            const guess = vocGuessProvider(vocApiKey);
+            if (guess && guess !== prov) { prov = guess; document.getElementById('vocProvider').value = prov; vocOnProvider(); }
+            vocCfg.provider = prov;
+            vocCfg.gemModel = document.getElementById('vocGemModel').value;
+            vocCfg.lastModel = '';
             try {
+                localStorage.setItem(VOC_CFG_STORE, JSON.stringify(vocCfg));
                 if (vocApiKey && document.getElementById('vocRemember').checked) localStorage.setItem(VOC_KEY_STORE, vocApiKey);
                 else localStorage.removeItem(VOC_KEY_STORE);
             } catch (e) {}
             vocKeyStatus();
+        }
+        async function vocTestKey() {
+            vocSaveKey();
+            vocKeyStatus('Menguji koneksi…');
+            try {
+                await vocCall('Jawab hanya dengan kata: siap', [{ role: 'user', content: 'Tes koneksi' }]);
+                vocKeyStatus(`Koneksi berhasil: ${vocCfg.provider === 'gemini' ? 'Gemini' : 'Claude'} (${vocModelLabel()}). Silakan mulai bertanya.`);
+            } catch (err) {
+                vocKeyStatus('Gagal: ' + (err && err.message ? err.message : err));
+            }
         }
         document.getElementById('vocInput').addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); vocSend(); }
