@@ -85,6 +85,13 @@
         .stat-box .num { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
         .stat-box .lbl { font-size: 12px; color: var(--muted); }
         /* Suara pelanggan (Chat AI) */
+        .voc-hide { display: none !important; }
+        #sec-voc.voc-hide + .topic .topic-head { border-top: 0; padding-top: 4px; }
+        .voc-open-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 12px; font-size: 13px; font-weight: 700;
+            background: #fff; color: #9a1b4b; border: 1.5px solid #9a1b4b; white-space: nowrap; }
+        .voc-open-btn:hover { background: #fbf0f4; }
+        .voc-open-btn[aria-pressed="true"] { background: #9a1b4b; color: #fff; }
+        .voc-open-btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
         .voc-log { scroll-behavior: smooth; }
         .voc-msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; }
         .voc-user { margin-left: auto; background: var(--navy-deep); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
@@ -154,6 +161,13 @@
                         <button id="ihBasisPeople" aria-pressed="false" onclick="ihSet({people:true})">People (CS)</button>
                     </div>
                 </div>
+                <div id="vocOpenWrap" class="hidden">
+                    <span class="ctl-label whitespace-nowrap">Free text pelanggan</span>
+                    <button id="vocOpenBtn" class="voc-open-btn" aria-pressed="false" onclick="vocOpenView(!vocViewOpen)">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m-9 6l2.5-3H18a3 3 0 003-3V7a3 3 0 00-3-3H6a3 3 0 00-3 3v7a3 3 0 001 2.2"/></svg>
+                        <span id="vocOpenTxt">Chat AI</span>
+                    </button>
+                </div>
                 <div id="ihFileChip" class="hidden text-sm text-[var(--muted)] md:pb-2">
                     <span class="font-semibold text-[var(--ink)]" id="ihFileName"></span>
                     <span id="ihFileMeta"></span>
@@ -165,7 +179,6 @@
                 </div>
             </div>
             <nav id="ihNav" class="hidden max-w-[1400px] mx-auto px-4 sm:px-7 pb-2 flex gap-1 overflow-x-auto" aria-label="Topik">
-                <a class="navlink" href="#sec-voc" style="--accent:#9a1b4b"><span class="dot"></span>Suara pelanggan (AI)</a>
                 <a class="navlink" href="#sec-assisted" style="--accent:#13265c"><span class="dot"></span>Assisted CTP</a>
                 <a class="navlink" href="#sec-lokasi" style="--accent:#e4002b"><span class="dot"></span><span data-t="nav_lokasi">Lokasi CC & E-Care</span></a>
                 <a id="ihNavSource" class="navlink" href="#sec-source" style="--accent:#7c3aed"><span class="dot"></span>Per source</a>
@@ -189,9 +202,9 @@
             <div id="ihContent" class="hidden space-y-8">
 
                 <!-- ============ 0. Suara pelanggan (Chat AI free text) ============ -->
-                <section id="sec-voc" class="topic space-y-4" style="--accent:#9a1b4b">
+                <section id="sec-voc" class="topic space-y-4 voc-hide" style="--accent:#9a1b4b">
                     <div class="topic-head"><span class="tag"></span>
-                        <div><h2>Suara pelanggan — ringkas free text dengan AI</h2>
+                        <div class="flex-1"><div class="flex flex-wrap items-start justify-between gap-3"><h2>Suara pelanggan — ringkas free text dengan AI</h2></div>
                         <p>Saring komentar free text, lalu tanya AI: keluhan utama, hal yang dipuji, atau usulan perbaikan. Ikut periode dan basis responden di bagian atas. Nomor 9 digit ke atas dan email sudah disamarkan sebelum dikirim ke AI.</p></div>
                     </div>
                     <div id="vocMissing" class="hidden card p-6 text-sm text-[var(--muted)]"></div>
@@ -266,9 +279,6 @@
                         </div>
                     </div>
                 </section>
-            </div>
-        </div>
-    </section>
 
                 <!-- ============ 1. Assisted CTP ============ -->
                 <section id="sec-assisted" class="topic space-y-4" style="--accent:#13265c">
@@ -445,6 +455,9 @@
                     </div>
                   </div>
                 </section>
+            </div>
+        </div>
+    </section>
 
 
     <script id="ihWorkerSrc" type="text/plain">
@@ -1770,6 +1783,8 @@ self.onmessage = async (e) => {
             document.getElementById('ihExportBtn').classList.toggle('hidden', !IH);
             document.getElementById('ihPptBtn').classList.toggle('hidden', !IH);
             document.getElementById('ihPdfBtn').classList.toggle('hidden', !IH);
+            document.getElementById('vocOpenWrap').classList.toggle('hidden', !IH);
+            vocOpenView(false);
             document.getElementById('ihProgressWrap').classList.toggle('hidden', !loadingHere);
             if (!loadingHere) {
                 document.getElementById('ihEmptyTitle').textContent = DS().t.empty_title;
@@ -1830,6 +1845,8 @@ self.onmessage = async (e) => {
             document.getElementById('ihExportBtn').classList.add('hidden');
             document.getElementById('ihPptBtn').classList.add('hidden');
             document.getElementById('ihPdfBtn').classList.add('hidden');
+            document.getElementById('vocOpenWrap').classList.add('hidden');
+            vocOpenView(false);
             document.getElementById('ihEmptyTitle').textContent = `Membaca ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`;
             document.getElementById('ihEmptyText').textContent = 'File dibaca bertahap per 16 MB. Biarkan tab ini tetap terbuka.';
             document.getElementById('ihProgressWrap').classList.remove('hidden');
@@ -1949,6 +1966,7 @@ self.onmessage = async (e) => {
             document.getElementById('ihExportBtn').classList.remove('hidden');
             document.getElementById('ihPptBtn').classList.remove('hidden');
             document.getElementById('ihPdfBtn').classList.remove('hidden');
+            document.getElementById('vocOpenWrap').classList.remove('hidden');
             document.getElementById('ihEmpty').classList.add('hidden');
             document.getElementById('ihProgressWrap').classList.add('hidden');
             document.getElementById('ihContent').classList.remove('hidden');
@@ -2048,7 +2066,7 @@ self.onmessage = async (e) => {
             ihRenderJourney();
             ihRenderGeo();
             ihRenderBm();
-            ihRenderVoc();
+            if (vocViewOpen) ihRenderVoc();
         }
 
         function ihRenderAssisted() {
@@ -2787,6 +2805,24 @@ Aturan:
         try { vocApiKey = localStorage.getItem(VOC_KEY_STORE) || ''; } catch (e) {}
         const vocChat = { history: [], ctx: null, busy: false };
         let vocMemo = { key: null, m: null };
+        let vocViewOpen = false;
+
+        // Halaman Chat AI terpisah: dashboard disembunyikan saat dibuka, kembali utuh saat ditutup
+        function vocOpenView(on) {
+            vocViewOpen = !!on;
+            document.querySelectorAll('#ihContent > section.topic').forEach(s => s.classList.toggle('voc-hide', s.id === 'sec-voc' ? !vocViewOpen : vocViewOpen));
+            document.getElementById('ihNav').classList.toggle('voc-hide', vocViewOpen);
+            const btn = document.getElementById('vocOpenBtn');
+            if (btn) {
+                btn.setAttribute('aria-pressed', String(vocViewOpen));
+                document.getElementById('vocOpenTxt').textContent = vocViewOpen ? 'Kembali ke dashboard' : 'Chat AI';
+            }
+            if (vocViewOpen) {
+                if (IH) ihRenderVoc();
+                window.scrollTo({ top: 0 });
+                setTimeout(() => document.getElementById('vocInput').focus({ preventScroll: true }), 50);
+            } else if (ihTrendChart) setTimeout(() => ihTrendChart.resize(), 0);
+        }
 
         function vocFilterKey() {
             const s = ihState;
