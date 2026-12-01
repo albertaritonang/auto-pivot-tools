@@ -197,6 +197,15 @@
         .card-title { font-weight: 700; font-size: 15px; }
         .card-sub { font-size: 13px; color: var(--muted); }
         .kpi-label { font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+        .kpi-link { display: block; width: 100%; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s; }
+        .kpi-link:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(12,26,69,.10); }
+        .kpi-link:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+        .kpi-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--navy); }
+        .kpi-go svg { width: 14px; height: 14px; transition: transform .15s; }
+        .kpi-link:hover .kpi-go svg { transform: translateX(3px); }
+        .kpi-link[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--navy-deep), 0 10px 24px rgba(12,26,69,.10); }
+        .kpi-link[aria-pressed="false"] { opacity: .72; }
+        .kpi-link[aria-pressed="false"]:hover { opacity: 1; }
         .kpi-num { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; line-height: 1.1; }
         .seg { background: #e9ebf2; border-radius: 11px; }
         .seg button { padding: 7px 14px; border-radius: 8px; font-size: 13px; }
@@ -533,6 +542,7 @@
                             <button id="ihLocEc" aria-pressed="false" onclick="ihSet({locCtp:3})" data-t="ctp3">E-Care</button>
                         </div>
                     </div>
+                    <div id="ihLocNat" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
                     <div id="ihLocCards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
                 </section>
 
@@ -2519,11 +2529,13 @@ self.onmessage = async (e) => {
             const periodTxt = document.getElementById('periodPill').textContent;
             document.getElementById('ihCtpCards').innerHTML = IH_CTP.map(c => {
                 const v = ihNps(sel[c.id]);
-                return `<div class="card p-5" style="border-top:4px solid ${c.color}">
-                    <div class="kpi-label">${c.short.toUpperCase()}</div>
+                const link = c.id === 1 || c.id === 3;   // Call Center & E-Care → halaman lokasi
+                const body = `<div class="kpi-label">${c.short.toUpperCase()}</div>
                     <div class="text-3xl font-extrabold mt-1 tabular">${ihPct(v)}</div>
-                    <div class="text-sm text-[var(--muted)] mt-1">${ihFmt(ihTot(sel[c.id]))} responden · ${periodTxt}${people ? ' · People' : ''}</div>
-                </div>`;
+                    <div class="text-sm text-[var(--muted)] mt-1">${ihFmt(ihTot(sel[c.id]))} responden · ${periodTxt}${people ? ' · People' : ''}</div>`;
+                if (!link) return `<div class="card p-5" style="border-top:4px solid ${c.color}">${body}</div>`;
+                return `<button type="button" class="card p-5 kpi-link" style="border-top:4px solid ${c.color}" onclick="ihGoLoc(${c.id})" aria-label="Lihat rincian lokasi ${ihEsc(c.name)}">${body}
+                    <span class="kpi-go">Lihat per lokasi<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-5-5l5 5-5 5"/></svg></span></button>`;
             }).join('');
 
             // Tren
@@ -2580,7 +2592,33 @@ self.onmessage = async (e) => {
         const ihNChip = o => `${ihChip(ihNps(o))} <span class="text-xs text-[var(--muted)] tabular">${ihFmt(ihTot(o))}</span>`;
 
         // ---------- 2. Lokasi CC & E-Care ----------
+        // Dari kartu KPI Assisted CTP → halaman lokasi (1 = Call Center, 3 = E-Care)
+        function ihGoLoc(ctp) {
+            ihSet({ locCtp: ctp });
+            uiGo('sec-lokasi');
+        }
+
+        // Nilai nasional CC & E-Care, dihitung sama persis dengan kartu di Assisted CTP
+        function ihRenderLocNat() {
+            const a = IH.a, people = ihState.people, sel = [ihNew(), ihNew(), ihNew(), ihNew()];
+            for (let i = 0; i < IH.n; i++) {
+                const c = a.ctp[i], s = a.nps[i];
+                if ((c !== 1 && c !== 3) || !s || (people && !a.cs[i]) || !ihMonthOk(a.month[i])) continue;
+                sel[c][s]++;
+            }
+            const periodTxt = document.getElementById('periodPill').textContent;
+            document.getElementById('ihLocNat').innerHTML = [IH_CTP[1], IH_CTP[3]].map(c => {
+                const on = ihState.locCtp === c.id;
+                return `<button type="button" class="card p-5 kpi-link" style="border-top:4px solid ${c.color}" aria-pressed="${on}" onclick="ihSet({locCtp:${c.id}})">
+                    <div class="kpi-label">NASIONAL · ${ihEsc(c.short.toUpperCase())}</div>
+                    <div class="text-3xl font-extrabold mt-1 tabular">${ihPct(ihNps(sel[c.id]))}</div>
+                    <div class="text-sm text-[var(--muted)] mt-1">${ihFmt(ihTot(sel[c.id]))} responden · ${periodTxt}${people ? ' · People' : ''}</div>
+                </button>`;
+            }).join('');
+        }
+
         function ihRenderLocations() {
+            ihRenderLocNat();
             const a = IH.a, ctp = ihState.locCtp;
             document.getElementById('ihLocCc').setAttribute('aria-pressed', String(ctp === 1));
             document.getElementById('ihLocEc').setAttribute('aria-pressed', String(ctp === 3));
