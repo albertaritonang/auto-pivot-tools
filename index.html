@@ -388,7 +388,7 @@
                 <button id="modeIndihome" aria-pressed="true" onclick="switchMode('indihome')">IndiHome</button>
                 <button id="modeMobile" aria-pressed="false" onclick="switchMode('mobile')">Mobile</button>
             </div>
-            <label id="uploadBtnLabel" class="upload-btn">
+            <label id="uploadBtnLabel" class="upload-btn" style="display:none">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 <span id="uploadBtnText">Upload file IndiHome</span>
                 <input type="file" id="fileInput" accept=".csv, .txt, .xlsx, .xls" class="hidden" />
@@ -469,7 +469,7 @@
                 </div>
                 <p id="ihEmptyTitle" class="text-lg font-bold">Upload file tNPS IndiHome untuk mulai</p>
                 <p id="ihEmptyText" class="text-sm text-[var(--muted)] mt-1 max-w-lg mx-auto">CSV (pemisah ; atau ,) atau Excel. File besar (300 MB+) dibaca bertahap, jadi browser tidak macet. Kolom yang dipakai: unit_type2, nps, Bulan, reason_desc, unit_name, area, region, branch, journey, Bisnis Model, Mitra, source.</p>
-                <button type="button" class="empty-cta" onclick="document.getElementById('fileInput').click()">Pilih file</button>
+                <button type="button" class="empty-cta" style="display:none" onclick="document.getElementById('fileInput').click()">Pilih file</button>
                 <div id="ihProgressWrap" class="hidden max-w-md mx-auto mt-6">
                     <div class="progress"><div id="ihProgressBar"></div></div>
                     <p id="ihProgressText" class="text-xs text-[var(--muted)] mt-2 tabular"></p>
@@ -4426,6 +4426,174 @@ ${lines.join('\n')}`;
     })();
 
     uiGo('sec-assisted');
+    </script>
+    <!-- =====================================================================
+         TAMBAHAN: Auto-load raw data dari Google Drive
+         Isi & tampilan dashboard tidak diubah. Blok ini hanya mengambil file
+         dari Drive lalu memasukkannya ke proses baca yang sama seperti tombol
+         Upload. File disimpan di cache browser (IndexedDB), jadi refresh tidak
+         perlu download ulang; download ulang hanya jika file di Drive berubah.
+         ===================================================================== -->
+    <script>
+    (function () {
+        // ---------- PENGATURAN (cukup ubah bagian ini) ----------
+        const DRIVE = {
+            apiKey: 'AIzaSyDEjZfN4zwTBGaGTXnZfGRAk13_kac-CKg',
+            files: {
+                indihome: '1bUbiAVHOdqvuUmqWLRRNBWRJ7LC2dkew',   // IH Jan - Okt (update).csv
+                mobile:   '1huo4lxVBNg8s1WzdYAhPcGdIAXND2Ius'    // FM Mobile Jan - Okt.csv
+            }
+        };
+        // ---------------------------------------------------------
+
+        const API = 'https://www.googleapis.com/drive/v3/files/';
+        const DB_NAME = 'tnps_drive_cache', STORE = 'files';
+        const busy = {}, pending = {}, lastStatus = {};
+        const LABEL = { indihome: 'IndiHome', mobile: 'Mobile' };
+
+        function keyOk() { return DRIVE.apiKey && !/^ISI_/.test(DRIVE.apiKey); }
+        function url(id, extra) {
+            return API + encodeURIComponent(id) + '?' + extra + '&supportsAllDrives=true&key=' + encodeURIComponent(DRIVE.apiKey);
+        }
+
+        // ---- cache IndexedDB ----
+        function idb() {
+            return new Promise((res, rej) => {
+                const r = indexedDB.open(DB_NAME, 1);
+                r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+                r.onsuccess = () => res(r.result);
+                r.onerror = () => rej(r.error);
+            });
+        }
+        async function cacheGet(k) {
+            try {
+                const db = await idb();
+                return await new Promise(res => {
+                    const q = db.transaction(STORE).objectStore(STORE).get(k);
+                    q.onsuccess = () => res(q.result || null);
+                    q.onerror = () => res(null);
+                });
+            } catch (e) { return null; }
+        }
+        async function cachePut(k, v) {
+            try {
+                const db = await idb();
+                await new Promise(res => {
+                    const tx = db.transaction(STORE, 'readwrite');
+                    tx.objectStore(STORE).put(v, k);
+                    tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+                });
+            } catch (e) { /* kuota penuh: lanjut tanpa cache */ }
+        }
+
+        // ---- status di kartu kosong yang sudah ada ----
+        function status(mode, title, text, p) {
+            lastStatus[mode] = { title, text, p };
+            paint(mode);
+        }
+        function paint(mode) {
+            const s = lastStatus[mode];
+            if (!s || currentMode !== mode || IH_STORE[mode] || ihLoadingMode === mode) return;
+            document.getElementById('ihEmptyTitle').textContent = s.title;
+            document.getElementById('ihEmptyText').textContent = s.text;
+            const wrap = document.getElementById('ihProgressWrap');
+            if (s.p === null || s.p === undefined) { wrap.classList.add('hidden'); return; }
+            wrap.classList.remove('hidden');
+            document.getElementById('ihProgressBar').style.width = (s.p * 100).toFixed(1) + '%';
+            document.getElementById('ihProgressText').textContent = s.p > 0 ? `${(s.p * 100).toFixed(0)}% terunduh` : '';
+        }
+
+        async function httpError(r) {
+            let msg = '';
+            try { const j = await r.json(); msg = (j.error && j.error.message) || ''; } catch (e) {}
+            if (r.status === 404) return new Error('File tidak ditemukan di Google Drive. Cek ID file dan pastikan file dibagikan "Siapa saja yang memiliki link".');
+            if (r.status === 403 || r.status === 401) return new Error('Akses ditolak Google Drive. Pastikan file dibagikan "Siapa saja yang memiliki link" dan API key mengizinkan Google Drive API serta alamat website ini. ' + msg);
+            return new Error('Google Drive menjawab ' + r.status + '. ' + msg);
+        }
+
+        async function download(mode, id, meta) {
+            const r = await fetch(url(id, 'alt=media'));
+            if (!r.ok) throw await httpError(r);
+            const total = +meta.size || +r.headers.get('content-length') || 0;
+            const mb = total ? ` (${(total / 1048576).toFixed(0)} MB)` : '';
+            status(mode, `Mengunduh data ${LABEL[mode]} dari Google Drive${mb}…`,
+                   'Hanya terjadi saat pertama kali atau saat file di Drive diperbarui. Biarkan tab ini tetap terbuka.', 0);
+            if (!r.body || !r.body.getReader) return await r.blob();
+            const reader = r.body.getReader(), parts = [];
+            let got = 0, tick = 0;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                parts.push(value); got += value.length;
+                const now = Date.now();
+                if (total && now - tick > 250) { tick = now; status(mode, lastStatus[mode].title, lastStatus[mode].text, Math.min(1, got / total)); }
+            }
+            return new Blob(parts, { type: 'text/csv' });
+        }
+
+        async function driveLoad(mode) {
+            const id = DRIVE.files[mode];
+            if (!id || busy[mode] || pending[mode] || IH_STORE[mode]) return;
+            if (!keyOk()) {
+                status(mode, 'Sambungan Google Drive belum diatur', 'Isi API key di bagian PENGATURAN pada file ini.', null);
+                return;
+            }
+            busy[mode] = true;
+            try {
+                status(mode, `Mengecek data ${LABEL[mode]} di Google Drive…`, '', 0);
+                let meta = null, metaErr = null;
+                try {
+                    const r = await fetch(url(id, 'fields=name,size,modifiedTime'));
+                    if (!r.ok) throw await httpError(r);
+                    meta = await r.json();
+                } catch (e) { metaErr = e; }
+
+                const cached = await cacheGet(mode);
+                let blob, name;
+                if (cached && cached.id === id && cached.blob && (!meta || cached.modifiedTime === meta.modifiedTime)) {
+                    blob = cached.blob; name = cached.name;                 // pakai cache (juga saat offline)
+                } else {
+                    if (!meta) throw metaErr || new Error('Tidak bisa menghubungi Google Drive.');
+                    blob = await download(mode, id, meta);
+                    name = meta.name || (LABEL[mode] + '.csv');
+                    status(mode, 'Menyimpan data di browser…', '', 1);
+                    await cachePut(mode, { id, modifiedTime: meta.modifiedTime, name, blob });
+                }
+                pending[mode] = new File([blob], name, { type: 'text/csv' });
+                status(mode, `Data ${LABEL[mode]} siap dibaca…`, '', 1);
+            } catch (e) {
+                status(mode, 'Data dari Google Drive gagal dimuat', (e && e.message ? e.message : String(e)) + ' Coba muat ulang halaman.', null);
+            } finally {
+                busy[mode] = false;
+                pump();
+            }
+        }
+
+        // Mulai baca file hanya saat mode itu sedang dibuka & tidak ada file lain yang sedang dibaca
+        function pump() {
+            const m = currentMode;
+            if (pending[m] && !ihLoadingMode) {
+                const f = pending[m]; delete pending[m];
+                if (!IH_STORE[m]) ihStartLoad(f);
+            }
+        }
+        setInterval(pump, 700);
+
+        // Saat ganti IndiHome ↔ Mobile, otomatis muat data mode tersebut
+        const originalSwitch = window.switchMode;
+        window.switchMode = function (mode) {
+            originalSwitch(mode);
+            if (!IH_STORE[mode]) { paint(mode); driveLoad(mode); }
+            pump();
+        };
+
+        // Saat halaman dibuka: muat mode yang tampil dulu, lalu siapkan mode lainnya
+        (async function () {
+            const first = currentMode, second = first === 'indihome' ? 'mobile' : 'indihome';
+            await driveLoad(first);
+            await driveLoad(second);
+        })();
+    })();
     </script>
 </body>
 </html>
