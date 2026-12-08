@@ -85,7 +85,7 @@ function page({ error = '', user = '', nextUrl = '/', notice = '', disabled = fa
   body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
     background: linear-gradient(90deg, rgba(8,14,36,.74) 0%, rgba(8,14,36,.36) 46%, rgba(8,14,36,.55) 100%); }
   .left, .card, .foot { position: relative; }
-  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; margin-bottom: 64px; }
+  .brand { position: fixed; top: 32px; left: 64px; z-index: 2; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; }
   .brand img { width: 44px; height: 44px; border-radius: 13px; background: #fff; padding: 5px; }
   .brand small { display: block; font-weight: 500; font-size: 12px; opacity: .8; }
   .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px; background: rgba(228,0,43,.9); margin-bottom: 18px; }
@@ -121,7 +121,7 @@ function page({ error = '', user = '', nextUrl = '/', notice = '', disabled = fa
   .foot { position: fixed; bottom: 18px; left: 64px; font-size: 12px; color: rgba(255,255,255,.78); }
   @media (max-width: 860px) {
     body { grid-template-columns: 1fr; padding: 24px 18px 32px; gap: 22px; align-content: start; background-position: 55% 30%; background-attachment: scroll; }
-    .brand { margin-bottom: 26px; }
+    .brand { position: static; margin-bottom: 26px; }
     .left h1 { font-size: 32px; }
     .foot { display: none; }
   }
