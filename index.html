@@ -4622,8 +4622,8 @@ ${lines.join('\n')}`;
         const DRIVE = {
             apiKey: 'AIzaSyDEjZfN4zwTBGaGTXnZfGRAk13_kac-CKg',
             files: {
-                indihome: '1bUbiAVHOdqvuUmqWLRRNBWRJ7LC2dkew',   // IH Jan - Okt (update).csv
-                mobile:   '1huo4lxVBNg8s1WzdYAhPcGdIAXND2Ius'    // FM Mobile Jan - Okt.csv
+                indihome: '1f_XcMn9sI9ooieF5tNKpWgN6wrOJHTa-',   // IH Jan - Nov (update).csv
+                mobile:   '1vgRLJ7xTan1aX4Z6P1ty0w0GK-K4rS3i'    // FM Mobile Jan - Nov.csv
             }
         };
         // ---------------------------------------------------------
@@ -4726,9 +4726,10 @@ ${lines.join('\n')}`;
                 let meta = null, metaErr = null;
                 try {
                     const r = await fetch(url(id, 'fields=name,size,modifiedTime'));
-                    if (!r.ok) throw await httpError(r);
+                    if (!r.ok) { const he = await httpError(r); he.fromDrive = true; throw he; }
                     meta = await r.json();
                 } catch (e) { metaErr = e; }
+                if (metaErr && metaErr.fromDrive) throw metaErr;   // file dihapus/diganti/akses ditolak: jangan pakai cache lama
 
                 const cached = await cacheGet(mode);
                 let blob, name;
