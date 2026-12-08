@@ -405,6 +405,28 @@
             .chat-wide-btn { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { .pin .ring { display: none; } }
+        /* Chat: lampiran gambar & suara */
+        .voc-tools { display: inline-flex; gap: 2px; margin-left: auto; margin-right: 6px; }
+        .voc-tool { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); position: relative; }
+        .voc-tool svg { width: 18px; height: 18px; }
+        .voc-tool:hover { background: var(--soft); color: var(--ink); }
+        .voc-tool:disabled { opacity: .4; cursor: not-allowed; }
+        .voc-tool:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+        .voc-tool.hidden { display: none; }
+        .voc-tool[aria-pressed="true"] { background: var(--red); color: #fff; }
+        .voc-tool[aria-pressed="true"]::after { content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px solid var(--red); animation: micPulse 1.2s ease-out infinite; }
+        @keyframes micPulse { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
+        .voc-attach-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 8px; }
+        .voc-attach-list.hidden { display: none; }
+        .voc-thumb { position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--soft); flex: none; }
+        .voc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .voc-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 999px; background: rgba(12,26,69,.78); color: #fff; font-size: 13px; line-height: 20px; text-align: center; }
+        .voc-user .voc-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+        .voc-user .voc-imgs img { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); cursor: zoom-in; }
+        .voc-user .voc-q:empty { display: none; }
+        .voc-meta .voc-speak { display: inline-flex; align-items: center; gap: 4px; }
+        .voc-meta .voc-speak svg { width: 14px; height: 14px; }
+        .voc-meta-btns { display: inline-flex; gap: 10px; margin-left: auto; }
 
         /* ================= Tema: tombol & mode gelap ================= */
         :root { --surface: #fff; --surface-2: #f4f5f9; --grid: #eef0f5; color-scheme: light; }
@@ -966,6 +988,8 @@
                 <div id="vocLog" class="voc-log" aria-live="polite"></div>
                 <div class="chat-chips" id="vocChips"></div>
                 <div class="chat-input">
+                    <div id="vocAttachList" class="voc-attach-list hidden" aria-label="Gambar terlampir"></div>
+                    <input id="vocFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" onchange="vocPickFiles(this.files); this.value=''">
                     <label for="vocInput" class="sr-only">Pertanyaan untuk AI</label>
                     <textarea id="vocInput" rows="1" class="chat-ta" placeholder="Tulis pertanyaan…" title="Enter kirim, Shift+Enter baris baru"></textarea>
                     <div class="chat-input-row">
@@ -975,6 +999,14 @@
                                 <option value="deep">Mendalam · 4 sampel</option>
                             </select>
                         </label>
+                        <span class="voc-tools">
+                            <button id="vocAttachBtn" type="button" class="voc-tool" onclick="document.getElementById('vocFile').click()" aria-label="Lampirkan gambar" title="Lampirkan gambar (atau tempel dengan Ctrl+V)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l8-8"/></svg>
+                            </button>
+                            <button id="vocMicBtn" type="button" class="voc-tool hidden" onclick="vocMicToggle()" aria-pressed="false" aria-label="Bicara" title="Tekan lalu bicara">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path stroke-linecap="round" d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+                            </button>
+                        </span>
                         <button id="vocSendBtn" onclick="vocSend()" class="voc-send" aria-label="Kirim">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h13M13 6l6 6-6 6"/></svg>
                         </button>
@@ -4086,12 +4118,13 @@ ${lines.join('\n')}`;
         }
 
         // Loop agen: AI boleh memanggil tool beberapa kali sebelum menjawab
-        async function vocAgent(system, history, q, onText, onStep) {
+        async function vocAgent(system, history, q, imgs, onText, onStep) {
+            imgs = imgs || [];
             const tools = vocToolDecls(), MAX = 7, steps = [];
             const run = c => { onStep(vocStepLabel(c.name, c.args)); steps.push(vocStepLabel(c.name, c.args)); return vocRunTool(c.name, c.args); };
             if (vocCfg.provider === 'gemini') {
                 const contents = history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-                contents.push({ role: 'user', parts: [{ text: q }] });
+                contents.push({ role: 'user', parts: imgs.map(i => ({ inline_data: { mime_type: i.mime, data: i.b64 } })).concat([{ text: q }]) });
                 for (let step = 0; step <= MAX; step++) {
                     const r = await vocGemTurn(system, contents, step < MAX ? tools : null, onText);
                     if (!r.calls.length) return { text: r.text, steps };
@@ -4104,7 +4137,9 @@ ${lines.join('\n')}`;
                 }
             } else {
                 const ctools = tools.map(t => ({ name: t.name, description: t.description, input_schema: t.parameters }));
-                const messages = history.concat([{ role: 'user', content: q }]);
+                const messages = history.concat([{ role: 'user', content: imgs.length
+                    ? imgs.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } })).concat([{ type: 'text', text: q }])
+                    : q }]);
                 for (let step = 0; step <= MAX; step++) {
                     const data = await vocClaudeFetch(step < MAX ? { system, messages, tools: ctools } : { system, messages });
                     const blocks = data.content || [];
@@ -4117,6 +4152,131 @@ ${lines.join('\n')}`;
             }
             throw new Error('AI butuh terlalu banyak langkah hitung. Coba pecah pertanyaannya.');
         }
+
+        // ---------- Lampiran gambar ----------
+        const vocAttach = [];
+        const VOC_MAX_IMG = 3;
+        function vocReadImage(file) {
+            return new Promise((res, rej) => {
+                if (!/^image\//.test(file.type)) return rej(new Error('Hanya file gambar yang bisa dilampirkan.'));
+                const fr = new FileReader();
+                fr.onerror = () => rej(new Error('Gambar gagal dibaca.'));
+                fr.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => rej(new Error('Format gambar tidak didukung.'));
+                    img.onload = () => {
+                        // perkecil ke sisi terpanjang 1600 px & JPEG supaya cepat dan hemat kuota
+                        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+                        const c = document.createElement('canvas');
+                        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+                        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                        g.drawImage(img, 0, 0, c.width, c.height);
+                        const url = c.toDataURL('image/jpeg', 0.85);
+                        res({ mime: 'image/jpeg', b64: url.split(',')[1], url });
+                    };
+                    img.src = fr.result;
+                };
+                fr.readAsDataURL(file);
+            });
+        }
+        async function vocPickFiles(files) {
+            for (const f of Array.from(files || [])) {
+                if (vocAttach.length >= VOC_MAX_IMG) { alert(`Maksimal ${VOC_MAX_IMG} gambar per pertanyaan.`); break; }
+                try { vocAttach.push(await vocReadImage(f)); } catch (e) { alert(e.message); }
+            }
+            vocRenderAttach();
+            const inp = document.getElementById('vocInput'); if (inp) inp.focus();
+        }
+        function vocRenderAttach() {
+            const box = document.getElementById('vocAttachList');
+            if (!box) return;
+            box.classList.toggle('hidden', !vocAttach.length);
+            box.innerHTML = vocAttach.map((a, i) => `<span class="voc-thumb"><img src="${a.url}" alt="Lampiran ${i + 1}"><button type="button" onclick="vocAttach.splice(${i},1);vocRenderAttach()" aria-label="Hapus gambar ${i + 1}">×</button></span>`).join('');
+        }
+        document.addEventListener('paste', e => {
+            const inp = document.getElementById('vocInput');
+            if (!inp || document.activeElement !== inp) return;
+            const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+            if (!files.length) return;
+            e.preventDefault();
+            vocPickFiles(files);
+        });
+
+        // ---------- Suara: bicara (speech-to-text) ----------
+        const VocSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let vocRec = null, vocRecBase = '';
+        function vocMicInit() {
+            const b = document.getElementById('vocMicBtn');
+            if (b && VocSR) b.classList.remove('hidden');
+        }
+        function vocMicStop() { if (vocRec) { try { vocRec.stop(); } catch (e) {} } }
+        function vocMicToggle() {
+            if (!VocSR) return;
+            if (vocRec) { vocMicStop(); return; }
+            const inp = document.getElementById('vocInput'), btn = document.getElementById('vocMicBtn');
+            const rec = new VocSR();
+            rec.lang = 'id-ID'; rec.interimResults = true; rec.continuous = true;
+            vocRecBase = inp.value ? inp.value.replace(/\s*$/, ' ') : '';
+            rec.onresult = ev => {
+                let fin = '', tmp = '';
+                for (let i = 0; i < ev.results.length; i++) {
+                    const t = ev.results[i][0].transcript;
+                    if (ev.results[i].isFinal) fin += t; else tmp += t;
+                }
+                inp.value = (vocRecBase + fin + tmp).replace(/\s+/g, ' ').trimStart();
+                inp.dispatchEvent(new Event('input'));
+            };
+            rec.onerror = ev => {
+                const m = { 'not-allowed': 'Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser.',
+                            'service-not-allowed': 'Browser ini tidak mengizinkan pengenalan suara.',
+                            'no-speech': 'Tidak terdengar suara. Coba lagi.', 'audio-capture': 'Mikrofon tidak ditemukan.',
+                            'network': 'Pengenalan suara butuh koneksi internet.' }[ev.error];
+                if (m) alert(m);
+            };
+            rec.onend = () => { vocRec = null; btn.setAttribute('aria-pressed', 'false'); btn.title = 'Tekan lalu bicara'; };
+            try { rec.start(); } catch (e) { return; }
+            vocRec = rec;
+            btn.setAttribute('aria-pressed', 'true'); btn.title = 'Mendengarkan… tekan lagi untuk berhenti';
+        }
+
+        // ---------- Suara: AI membacakan jawaban (text-to-speech) ----------
+        let vocSpeakBtn = null;
+        function vocPlain(md) {
+            return String(md || '')
+                .replace(/^\s*\|?\s*:?-{2,}.*$/gm, '')
+                .replace(/\|/g, ', ')
+                .replace(/[*_`#>]+/g, '')
+                .replace(/^\s*[-•]\s+/gm, '')
+                .replace(/(\d),(\d)/g, '$1 koma $2')
+                .replace(/%/g, ' persen')
+                .replace(/\n{2,}/g, '. ').replace(/\n/g, '. ')
+                .replace(/\s+/g, ' ').trim();
+        }
+        function vocSpeakReset() {
+            if (vocSpeakBtn) { vocSpeakBtn.setAttribute('aria-pressed', 'false'); vocSpeakBtn.querySelector('span').textContent = 'Dengar'; }
+            vocSpeakBtn = null;
+        }
+        function vocSpeak(text, btn) {
+            const synth = window.speechSynthesis;
+            const same = vocSpeakBtn === btn;
+            synth.cancel(); vocSpeakReset();
+            if (same) return;                       // tekan lagi = berhenti
+            const voices = synth.getVoices();
+            const v = voices.find(x => /^id(-|_|$)/i.test(x.lang)) || voices.find(x => /indones/i.test(x.name));
+            // dibacakan per kalimat: beberapa browser berhenti sendiri pada teks panjang
+            const parts = (vocPlain(text).match(/[^.!?]+[.!?]*/g) || []).map(p => p.trim()).filter(Boolean);
+            if (!parts.length) return;
+            vocSpeakBtn = btn; btn.setAttribute('aria-pressed', 'true'); btn.querySelector('span').textContent = 'Berhenti';
+            parts.forEach((p, i) => {
+                const u = new SpeechSynthesisUtterance(p);
+                u.lang = 'id-ID'; if (v) u.voice = v; u.rate = 1.02;
+                if (i === parts.length - 1) u.onend = () => { if (vocSpeakBtn === btn) vocSpeakReset(); };
+                u.onerror = () => { if (vocSpeakBtn === btn) vocSpeakReset(); };
+                synth.speak(u);
+            });
+        }
+        if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {} }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vocMicInit); else vocMicInit();
 
         // ---------- Tampilan chat ----------
         function vocMd(src) {
@@ -4142,12 +4302,19 @@ ${lines.join('\n')}`;
             close();
             return out.join('');
         }
-        function vocAddMsg(role, text, loading) {
+        function vocAddMsg(role, text, loading, imgs) {
             const log = document.getElementById('vocLog');
             const hint = document.getElementById('vocHint'); if (hint) hint.remove();
             const el = document.createElement('div');
             el.className = 'voc-msg ' + (role === 'user' ? 'voc-user' : 'voc-ai');
-            if (role === 'user') el.textContent = text;
+            if (role === 'user') {
+                if (imgs && imgs.length) {
+                    const box = document.createElement('div'); box.className = 'voc-imgs';
+                    imgs.forEach(i => { const im = document.createElement('img'); im.src = i.url; im.alt = 'Gambar terlampir'; im.onclick = () => { const w = window.open(); if (w) w.document.write('<img src="' + i.url + '" style="max-width:100%">'); }; box.appendChild(im); });
+                    el.appendChild(box);
+                }
+                const t = document.createElement('div'); t.className = 'voc-q'; t.textContent = text; el.appendChild(t);
+            }
             else if (loading) el.innerHTML = `<span class="voc-dots" aria-hidden="true"><i></i><i></i><i></i></span> <span class="voc-load text-sm text-[var(--muted)]">${ihEsc(loading)}</span>`;
             else el.innerHTML = vocMd(text);
             log.appendChild(el);
@@ -4158,8 +4325,12 @@ ${lines.join('\n')}`;
         function vocFillAnswer(el, text, meta, steps) {
             const det = steps && steps.length
                 ? `<details class="voc-steps"><summary>Data yang dihitung (${steps.length})</summary><ul>${steps.map(s => `<li>${ihEsc(s)}</li>`).join('')}</ul></details>` : '';
-            el.innerHTML = vocMd(text) + det + `<div class="voc-meta"><span>${ihEsc(meta)}</span><button type="button">Salin</button></div>`;
-            const btn = el.querySelector('.voc-meta button');
+            const speak = 'speechSynthesis' in window
+                ? '<button type="button" class="voc-speak" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linejoin="round" d="M4 9v6h4l5 4V5L8 9H4z"/><path stroke-linecap="round" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg><span>Dengar</span></button>' : '';
+            el.innerHTML = vocMd(text) + det + `<div class="voc-meta"><span>${ihEsc(meta)}</span><span class="voc-meta-btns">${speak}<button type="button" class="voc-copy">Salin</button></span></div>`;
+            const sp = el.querySelector('.voc-speak');
+            if (sp) sp.onclick = () => vocSpeak(text, sp);
+            const btn = el.querySelector('.voc-copy');
             btn.onclick = () => {
                 (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
                     .then(() => { btn.textContent = 'Tersalin'; setTimeout(() => { btn.textContent = 'Salin'; }, 1500); })
@@ -4170,6 +4341,7 @@ ${lines.join('\n')}`;
         function vocBusy(on) {
             vocChat.busy = on;
             document.getElementById('vocSendBtn').disabled = on;
+            ['vocAttachBtn', 'vocMicBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; });
             document.querySelectorAll('#vocChips button').forEach(b => { b.disabled = on; });
         }
         function vocRenderChips() {
@@ -4190,10 +4362,15 @@ ${lines.join('\n')}`;
         async function vocSend(textOverride) {
             if (vocChat.busy || !IH) return;
             const inp = document.getElementById('vocInput');
-            const q = String(textOverride ?? inp.value).trim();
-            if (!q) return;
+            const imgs = textOverride ? [] : vocAttach.splice(0);
+            let q = String(textOverride ?? inp.value).trim();
+            if (!q && !imgs.length) return;
+            vocMicStop();
+            vocRenderAttach();
+            const shown = q;
+            if (!q) q = 'Jelaskan isi gambar ini dan kaitkan dengan data tNPS di dashboard bila relevan.';
             if (!textOverride) inp.value = '';
-            vocAddMsg('user', q);
+            vocAddMsg('user', shown, null, imgs);
             const auto = vocAutoScope(q);
             if (auto) {
                 ihSet(auto.patch);
@@ -4224,7 +4401,7 @@ ${lines.join('\n')}`;
                 setStage('AI sedang memahami pertanyaan…');
                 const log = document.getElementById('vocLog');
                 const loadingHtml = '<span class="voc-dots" aria-hidden="true"><i></i><i></i><i></i></span> <span class="voc-load text-sm text-[var(--muted)]"></span>';
-                const r = await vocAgent(vocChat.ctx.system, vocChat.history.slice(-10), q,
+                const r = await vocAgent(vocChat.ctx.system, vocChat.history.slice(-10), q, imgs,
                     partial => {
                         streaming = true;
                         if (raf) return;
@@ -4244,7 +4421,8 @@ ${lines.join('\n')}`;
                     });
                 if (raf) { cancelAnimationFrame(raf); raf = 0; }
                 const ans = r.text;
-                vocChat.history.push({ role: 'user', content: q }, { role: 'assistant', content: ans });
+                // riwayat hanya menyimpan teks (gambar tidak dikirim ulang) supaya hemat kuota
+                vocChat.history.push({ role: 'user', content: imgs.length ? `${q}\n[Melampirkan ${imgs.length} gambar]` : q }, { role: 'assistant', content: ans });
                 vocFillAnswer(bubble, ans || '(jawaban kosong)', `${r.steps.length ? r.steps.length + ' hitungan data · ' : ''}${vocChat.ctx.meta} · ${vocModelLabel()} · ${secs()} dtk`, r.steps);
             } catch (err) {
                 if (raf) { cancelAnimationFrame(raf); raf = 0; }
