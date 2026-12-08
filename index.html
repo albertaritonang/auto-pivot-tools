@@ -2249,6 +2249,13 @@ self.onmessage = async (e) => {
         // [INDIHOME] Versi baru: streaming CSV besar, per bulan Jan–Okt,
         // tabel Assisted (CC + GraPARI + E-Care), People CS, TOMO/MOMO GraPARI
         // =====================================================================
+        // Rentang bulan untuk nama file ekspor, mengikuti data yang terbaca (mis. "Jan-Nov")
+        function ihFilePeriod() {
+            const m = (typeof IH !== 'undefined' && IH && IH.months) || [];
+            if (!m.length) return 'Semua';
+            const a = IH_MONTHS[m[0] - 1], b = IH_MONTHS[m[m.length - 1] - 1];
+            return a === b ? a : `${a}-${b}`;
+        }
         const IH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         const IH_MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         const IH_CTP = [
@@ -3308,7 +3315,7 @@ self.onmessage = async (e) => {
                     .forEach(id => aoaG.push([lab[id] || '(kosong)', ...geo[id].flatMap(o => [r2(ihNps(o)), ihTot(o)])]));
                 XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaG), `CTP_per_${level === 'branch' && DS().key === 'mobile' ? 'kota_kab' : level}`);
             });
-            XLSX.writeFile(wb, `rekap_tnps_${DS().key}_${ihState.period === 'all' ? 'jan-okt' : IH_MONTHS[+ihState.period - 1].toLowerCase()}_${IH.year}.xlsx`);
+            XLSX.writeFile(wb, `rekap_tnps_${DS().key}_${ihState.period === 'all' ? ihFilePeriod().toLowerCase() : IH_MONTHS[+ihState.period - 1].toLowerCase()}_${IH.year}.xlsx`);
         }
 
         // ---------- Export PowerPoint (template CCSQM) ----------
@@ -3318,7 +3325,7 @@ self.onmessage = async (e) => {
                                    target: ihState.target, minN: ihState.minN, generated: `${IH_MONTHS_LONG[now.getMonth()]} ${now.getFullYear()}` });
         }
         function ihDeckFileBase() {
-            const per = ihState.period === 'all' ? 'Jan-Okt' : IH_MONTHS_LONG[+ihState.period - 1];
+            const per = ihState.period === 'all' ? ihFilePeriod() : IH_MONTHS_LONG[+ihState.period - 1];
             return `Laporan_tNPS_${DS().name}_${per}_${IH.year}${ihState.people ? '_People' : ''}`;
         }
         async function ihExportPdf() {
@@ -3361,7 +3368,7 @@ self.onmessage = async (e) => {
                 }
                 const blob = await zout.generateAsync({ type: 'blob', compression: 'DEFLATE',
                     mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
-                const per = ihState.period === 'all' ? 'Jan-Okt' : IH_MONTHS_LONG[+ihState.period - 1];
+                const per = ihState.period === 'all' ? ihFilePeriod() : IH_MONTHS_LONG[+ihState.period - 1];
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(blob);
                 link.download = `Laporan_tNPS_${DS().name}_${per}_${IH.year}${ihState.people ? '_People' : ''}.pptx`;
