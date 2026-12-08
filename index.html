@@ -405,6 +405,14 @@
             .chat-wide-btn { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { .pin .ring { display: none; } }
+        .auth-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; }
+        .auth-box.hidden { display: none; }
+        .auth-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-weight: 600; color: var(--ink); }
+        .auth-who #authUser { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .auth-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--good, #1f9d55); flex: none; }
+        .auth-out { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-radius: 8px; text-decoration: none; flex: none; }
+        .auth-out:hover { color: var(--red); background: var(--soft); }
+        .auth-out svg { width: 15px; height: 15px; }
         /* Chat: lampiran gambar & suara */
         .voc-tools { display: inline-flex; gap: 2px; margin-left: auto; margin-right: 6px; }
         .voc-tool { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); position: relative; }
@@ -561,6 +569,11 @@
                 <button id="ihExportBtn" onclick="ihExport()" class="hidden dl-btn">Rekap Excel (.xlsx)</button>
                 <button id="ihPptBtn" onclick="ihExportPpt()" class="hidden dl-btn">Download PPT</button>
                 <button id="ihPdfBtn" onclick="ihExportPdf()" class="hidden dl-btn">Download PDF</button>
+            </div>
+            <div id="authBox" class="auth-box hidden">
+                <span class="auth-who"><span class="auth-dot" aria-hidden="true"></span><span id="authUser"></span></span>
+                <a href="/logout" class="auth-out" title="Keluar dari dashboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 01-2-2V5a2 2 0 012-2h7"/></svg>Keluar</a>
             </div>
             <div id="ihFileChip" class="hidden file-chip">
                 <span class="font-semibold text-[var(--ink)] block truncate" id="ihFileName"></span>
@@ -4974,6 +4987,17 @@ ${lines.join('\n')}`;
         if (typeof IH !== 'undefined' && IH && typeof ihRender === 'function') ihRender();
     }
     setTheme(document.documentElement.getAttribute('data-theme'));
+    </script>
+
+    <script>
+    /* Nama akun yang sedang login (diisi server Vercel lewat cookie tnps_user) */
+    (function () {
+        const m = document.cookie.match(/(?:^|;\s*)tnps_user=([^;]+)/);
+        if (!m) return;
+        let name = m[1]; try { name = decodeURIComponent(name); } catch (e) {}
+        document.getElementById('authUser').textContent = name;
+        document.getElementById('authBox').classList.remove('hidden');
+    })();
     </script>
 </body>
 </html>
