@@ -7,12 +7,13 @@
  *   AUTH_SECRET                (opsional, teks acak panjang untuk menandatangani sesi)
  * Bisa ditambah sampai AUTH_USER_5 / AUTH_PASS_5. Setelah mengubah nilainya, lakukan Redeploy.
  * Mengganti password otomatis mengeluarkan semua orang yang sedang login.
+ * Sesi berakhir saat browser ditutup, atau paling lama HOURS jam.
  */
 import { next } from '@vercel/functions';
 
 const COOKIE = 'tnps_session';
 const NAME_COOKIE = 'tnps_user';
-const DAYS = 7;
+const HOURS = 8;   // batas maksimal satu sesi login (jam)
 const enc = new TextEncoder();
 
 function accounts() {
@@ -37,7 +38,7 @@ async function same(a, b, key) {           // perbandingan waktu-konstan
   return x === y;
 }
 async function makeToken(user, key) {
-  const body = b64u(enc.encode(JSON.stringify({ u: user, e: Date.now() + DAYS * 864e5 })));
+  const body = b64u(enc.encode(JSON.stringify({ u: user, e: Date.now() + HOURS * 36e5 })));
   return body + '.' + await hmac(key, body);
 }
 async function readToken(tok, key, list) {
@@ -133,7 +134,7 @@ function page({ error = '', user = '', nextUrl = '/', notice = '', disabled = fa
     <div class="foot">Customer Care Service Quality Management · Telkomsel</div>
   </section>
   <main class="side">
-    <form class="card" method="post" action="/login" autocomplete="on" onsubmit="this.querySelector('.btn').disabled=true;this.querySelector('.btn').textContent='Memeriksa…'">
+    <form class="card" method="post" action="/login" autocomplete="off" onsubmit="this.querySelector('.btn').disabled=true;this.querySelector('.btn').textContent='Memeriksa…'">
       <h2>Masuk</h2>
       <p class="sub">Gunakan akun yang diberikan admin dashboard.</p>
       ${notice ? `<div class="alert ok" role="status">${esc(notice)}</div>` : ''}
@@ -141,19 +142,19 @@ function page({ error = '', user = '', nextUrl = '/', notice = '', disabled = fa
       <input type="hidden" name="next" value="${esc(nextUrl)}">
       <div class="field">
         <label for="u">Username</label>
-        <input id="u" name="username" autocomplete="username" required autofocus value="${esc(user)}" ${disabled ? 'disabled' : ''}>
+        <input id="u" name="username" autocomplete="off" required autofocus value="${esc(user)}" ${disabled ? 'disabled' : ''}>
       </div>
       <div class="field pw">
         <label for="p">Password</label>
         <div class="pw-wrap">
-        <input id="p" name="password" type="password" autocomplete="current-password" required ${disabled ? 'disabled' : ''}>
+        <input id="p" name="password" type="password" autocomplete="new-password" required ${disabled ? 'disabled' : ''}>
         <button type="button" class="eye" aria-label="Tampilkan password" onclick="var i=document.getElementById('p');var s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-label',s?'Sembunyikan password':'Tampilkan password')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         </div>
       </div>
       <button class="btn" type="submit" ${disabled ? 'disabled' : ''}>Masuk</button>
-      <p class="note">Sesi tersimpan ${DAYS} hari di perangkat ini.</p>
+      <p class="note">Demi keamanan, kamu perlu login lagi setiap membuka browser atau setelah ${HOURS} jam.</p>
     </form>
   </main>
 </body></html>`;
@@ -202,10 +203,10 @@ export default async function middleware(request) {
         await new Promise(r => setTimeout(r, 700));   // perlambat tebak-tebakan password
         return page({ error: 'Username atau password salah.', user: u, nextUrl: nx }, 401);
       }
-      const age = DAYS * 86400;
+      // cookie sesi (tanpa Max-Age): terhapus saat browser ditutup; token sendiri kedaluwarsa setelah HOURS jam
       return redirect(nx, [
-        `${COOKIE}=${await makeToken(ok, key)}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure}`,
-        `${NAME_COOKIE}=${encodeURIComponent(ok)}; Path=/; Max-Age=${age}; SameSite=Lax${secure}`,
+        `${COOKIE}=${await makeToken(ok, key)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
+        `${NAME_COOKIE}=${encodeURIComponent(ok)}; Path=/; SameSite=Lax${secure}`,
       ]);
     }
     const who = await readToken(cookies(request)[COOKIE], key, list);
