@@ -4821,8 +4821,12 @@ ${lines.join('\n')}`;
             apiKey: 'AIzaSyDEjZfN4zwTBGaGTXnZfGRAk13_kac-CKg',
             files: {
                 indihome: '1f_XcMn9sI9ooieF5tNKpWgN6wrOJHTa-',   // IH Jan - Nov (update).csv
-                mobile:   '1vgRLJ7xTan1aX4Z6P1ty0w0GK-K4rS3i'    // FM Mobile Jan - Nov.csv
-            }
+                mobile:   '1ZETEzsLC8iMkx3N7v5KtCuL7ml88CZAQ'    // FM Mobile Jan - Nov.csv (upload 14 Des)
+            },
+            // Cadangan: kalau file di atas dihapus/diganti, dashboard mencari file terbaru di folder ini
+            // yang namanya diawali teks berikut (tidak peduli huruf besar/kecil).
+            folder: '1yVLXWXoHTbEaqRBhXFGDvHvsMrRnAVL6',          // RAW DATA tNPS Dashboard
+            prefix: { indihome: 'IH ', mobile: 'FM Mobile' }
         };
         // ---------------------------------------------------------
 
@@ -4911,8 +4915,26 @@ ${lines.join('\n')}`;
             return new Blob(parts, { type: 'text/csv' });
         }
 
+        // Cari file pengganti terbaru di folder (dipakai kalau ID file lama sudah tidak ada)
+        const FOUND_KEY = 'tnps_drive_found_';
+        function foundGet(mode) { try { return localStorage.getItem(FOUND_KEY + mode) || ''; } catch (e) { return ''; } }
+        function foundSet(mode, id) { try { localStorage.setItem(FOUND_KEY + mode, id); } catch (e) {} }
+        async function findInFolder(mode) {
+            if (!DRIVE.folder || !DRIVE.prefix || !DRIVE.prefix[mode]) return null;
+            const q = `'${DRIVE.folder}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`;
+            const u = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+                '&orderBy=modifiedTime%20desc&pageSize=50&fields=files(id%2Cname%2Csize%2CmodifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true&key=' + encodeURIComponent(DRIVE.apiKey);
+            try {
+                const r = await fetch(u);
+                if (!r.ok) return null;
+                const j = await r.json(), pre = DRIVE.prefix[mode].toLowerCase();
+                const f = (j.files || []).find(x => String(x.name || '').toLowerCase().startsWith(pre) && /\.(csv|txt|xlsx?)$/i.test(x.name));
+                return f ? f.id : null;
+            } catch (e) { return null; }
+        }
+
         async function driveLoad(mode) {
-            const id = DRIVE.files[mode];
+            let id = foundGet(mode) || DRIVE.files[mode];
             if (!id || busy[mode] || pending[mode] || IH_STORE[mode]) return;
             if (!keyOk()) {
                 status(mode, 'Sambungan Google Drive belum diatur', 'Isi API key di bagian PENGATURAN pada file ini.', null);
@@ -4922,11 +4944,20 @@ ${lines.join('\n')}`;
             try {
                 status(mode, `Mengecek data ${LABEL[mode]} di Google Drive…`, '', 0);
                 let meta = null, metaErr = null;
-                try {
-                    const r = await fetch(url(id, 'fields=name,size,modifiedTime'));
-                    if (!r.ok) { const he = await httpError(r); he.fromDrive = true; throw he; }
-                    meta = await r.json();
-                } catch (e) { metaErr = e; }
+                const getMeta = async fid => {
+                    const r = await fetch(url(fid, 'fields=name,size,modifiedTime'));
+                    if (!r.ok) { const he = await httpError(r); he.fromDrive = true; he.status = r.status; throw he; }
+                    return r.json();
+                };
+                try { meta = await getMeta(id); } catch (e) { metaErr = e; }
+                // File lama hilang/diganti → cari file terbaru di folder, lalu coba lagi
+                if (metaErr && metaErr.fromDrive && metaErr.status === 404) {
+                    status(mode, `Mencari file ${LABEL[mode]} terbaru di folder Drive…`, '', 0);
+                    const nid = await findInFolder(mode);
+                    if (nid && nid !== id) {
+                        try { meta = await getMeta(nid); metaErr = null; id = nid; foundSet(mode, nid); } catch (e) { metaErr = e; }
+                    }
+                }
                 if (metaErr && metaErr.fromDrive) throw metaErr;   // file dihapus/diganti/akses ditolak: jangan pakai cache lama
 
                 const cached = await cacheGet(mode);
