@@ -709,6 +709,12 @@
                                 <option value="2">GraPARI</option>
                                 <option value="3" data-t="ctp3">E-Care</option>
                             </select></div>
+                        <div><span class="ctl-label">Bisnis Model GraPARI</span>
+                            <div class="seg whitespace-nowrap" role="group" aria-label="Bisnis model GraPARI">
+                                <button id="ihGeoBmAll" aria-pressed="true" onclick="ihSet({geoBm:0})">Semua</button>
+                                <button id="ihGeoBmTomo" aria-pressed="false" onclick="ihSet({geoBm:1, geoSort:{key:'n2', dir:-1}})">TOMO</button>
+                                <button id="ihGeoBmMomo" aria-pressed="false" onclick="ihSet({geoBm:2, geoSort:{key:'n2', dir:-1}})">MOMO</button>
+                            </div></div>
                         <div><span class="ctl-label">Level</span>
                             <div class="seg" role="group" aria-label="Level wilayah">
                                 <button id="ihGeoArea" aria-pressed="true" onclick="ihSet({geo:'area'})">Area</button>
@@ -747,6 +753,8 @@
                             <select id="ihMitra" class="ctl min-w-[200px] max-w-[280px]" onchange="ihSet({mitra:+this.value, unit:0, cat:null})"></select></div>
                         <div><label class="ctl-label" for="ihUnit">GraPARI</label>
                             <select id="ihUnit" class="ctl min-w-[200px] max-w-[280px]" onchange="ihSet({unit:+this.value, cat:null})"></select></div>
+                        <div id="ihPeopleSegWrap" class="hidden"><span class="ctl-label">Definisi People (CS)</span>
+                            <div id="ihPeopleSeg" class="seg whitespace-nowrap" role="group" aria-label="Definisi People"></div></div>
                         <details class="more-set">
                             <summary>Target & pengaturan</summary>
                             <div class="more-pop">
@@ -1561,7 +1569,7 @@ self.onmessage = async (e) => {
 
         // GraPARI TOMO / MOMO (selalu semua responden + People)
         const bm = {};
-        const bmCs = (opt.bmPeopleP1 && a.csB) ? a.csB : a.cs;
+        const bmCs = opt.bmCsArr || ((opt.bmPeopleP1 && a.csB) ? a.csB : a.cs);
         [1, 2].forEach(model => {
             const B = { total: N(), cs: N(), byM: {}, byMcs: {}, units: {}, mitra: {} };
             for (let i = 0; i < n; i++) {
@@ -2297,7 +2305,8 @@ self.onmessage = async (e) => {
                 peopleNote: 'predef_2 berisi “petugas layanan” atau “service officer”',
                 peopleDefs: [
                     { key: 'p2', label: 'predef_2 · Petugas layanan / Service officer', note: 'predef_2 berisi “petugas layanan” atau “service officer”' },
-                    { key: 'p1', label: 'predef_1 · Pelayanan Pelanggan / Customer Service', note: 'predef_1 = “Pelayanan Pelanggan” atau “Customer Service”' }
+                    { key: 'p1', label: 'predef_1 · Pelayanan Pelanggan / Customer Service', note: 'predef_1 = “Pelayanan Pelanggan” atau “Customer Service”' },
+                    { key: 'mix', label: 'Sesuai rekap tim · Jan–Mei predef_1, Jun–Des predef_2', note: 'Jan–Mei predef_1 (Pelayanan Pelanggan/Customer Service), Jun–Des predef_2 (Petugas layanan/Service officer), sesuai rekap tim' }
                 ],
                 assistedNote: 'Assisted = CC + GraPARI (grapari, gerai, grapari_lite) + E-Care (webservice) · responden = baris ber-msisdn', regionNote: 'region dari new regional', grapariNote: 'GraPARI (grapari, gerai, grapari_lite)',
                 t: {
@@ -2334,8 +2343,14 @@ self.onmessage = async (e) => {
         function ihApplyPeopleDef() {
             const ds = DS(), sel = document.getElementById('ihPeopleDef'), wrap = document.getElementById('ihPeopleDefWrap');
             const defs = ds.peopleDefs;
-            wrap.classList.toggle('hidden', !defs);
+            wrap.classList.add('hidden');                       // diganti tombol di filter bar
+            const segW = document.getElementById('ihPeopleSegWrap'), seg = document.getElementById('ihPeopleSeg');
+            if (segW) segW.classList.toggle('hidden', !defs);
             if (!defs) return;
+            if (seg) {
+                const SHORT = { p2: 'predef_2', p1: 'predef_1', mix: 'Sesuai rekap tim' };
+                seg.innerHTML = defs.map(d => `<button type="button" aria-pressed="${d.key === ihState.peopleDef}" title="${ihEsc(d.label)}" onclick="ihSet({peopleDef:'${d.key}'})">${SHORT[d.key] || d.key}</button>`).join('');
+            }
             if (!sel.options.length || sel.dataset.mode !== ds.key) {
                 sel.innerHTML = defs.map(d => `<option value="${d.key}">${d.label}</option>`).join('');
                 sel.dataset.mode = ds.key;
@@ -2353,7 +2368,7 @@ self.onmessage = async (e) => {
             ihApplyPeopleDef();
             IH = IH_STORE[currentMode];
             Object.assign(ihState, { period: 'all', area: 0, region: 0, mitra: 0, unit: 0, cat: null, search: '', geoArea: 0, geoRegion: 0, geoSearch: '', srcSel: 0,
-                vocSrc: 0, vocJourney: 0, vocArea: 0, vocRegion: 0, vocQ: '', vocMonths: [], vocLoc: '' });
+                vocSrc: 0, vocJourney: 0, vocArea: 0, vocRegion: 0, vocQ: '', vocMonths: [], vocLoc: '', geoBm: 0 });
             ihState.expanded.clear();
             vocResetChat();
             const loadingHere = ihLoadingMode === currentMode;
@@ -2383,15 +2398,15 @@ self.onmessage = async (e) => {
         const ihState = { period: 'all', gran: 'month', people: false, model: 1, area: 0, region: 0, summary: false,
                           target: 45, minN: 30, search: '', cat: null, sort: { key: 'tnps', dir: -1 }, expanded: new Set(),
                           mitra: 0, locCtp: 1, journeyCtp: 0, geo: 'area', geoArea: 0, geoRegion: 0, geoSearch: '',
-                          geoSort: { key: 'n0', dir: -1 }, geoCtp: -1, unit: 0, srcSel: 0, srcCtp: 'all', srcPeriod: 'all',
+                          geoSort: { key: 'n0', dir: -1 }, geoCtp: -1, geoBm: 0, unit: 0, srcSel: 0, srcCtp: 'all', srcPeriod: 'all',
                           vocNps: 0, vocCtp: 'all', vocSrc: 0, vocJourney: 0, vocArea: 0, vocRegion: 0, vocQ: '', vocMonths: [], vocLoc: '' };
         function ihLoadPrefs() {
-            ihState.target = DS().defTarget; ihState.minN = 30; ihState.peopleDef = 'p2';
+            ihState.target = DS().defTarget; ihState.minN = 30; ihState.peopleDef = 'mix';
             try {
                 const p = JSON.parse(localStorage.getItem(IH_PREF_KEY + '_' + currentMode) || '{}');
                 if (typeof p.target === 'number') ihState.target = p.target;
                 if (typeof p.minN === 'number') ihState.minN = p.minN;
-                if (p.peopleDef === 'p1' || p.peopleDef === 'p2') ihState.peopleDef = p.peopleDef;
+                if (p.peopleDef === 'p1' || p.peopleDef === 'p2' || p.peopleDef === 'mix') ihState.peopleDef = p.peopleDef;
             } catch (e) {}
         }
 
@@ -2536,6 +2551,12 @@ self.onmessage = async (e) => {
             }
             ihx.uMitra = pickMode(cntM);
             ihx.learnedN = learnedN;
+            if (mode === 'mobile' && ihx.a.csB && ihx.a.cs) {
+                // People "Sesuai rekap tim": Jan–Mei pakai predef_1 (csB), Jun–Des pakai predef_2 (cs)
+                const csM = new Uint8Array(ihx.n);
+                for (let i = 0; i < ihx.n; i++) csM[i] = (ihx.a.month[i] >= 1 && ihx.a.month[i] <= 5) ? ihx.a.csB[i] : ihx.a.cs[i];
+                ihx.a.csM = csM;
+            }
             IH_STORE[mode] = ihx;
             if (currentMode !== mode) return;   // user sudah pindah mode; data tetap tersimpan
             IH = ihx;
@@ -2928,10 +2949,14 @@ self.onmessage = async (e) => {
 
         // ---------- 5. Area / Region / Branch × CTP ----------
         function ihCalcGeo(level, area, region) {
-            const a = IH.a, arr = a[level] || a.area, out = {};
+            const a = IH.a, arr = a[level] || a.area, out = {}, bmSel = ihState.geoBm || 0;
+            // TOMO/MOMO: hanya GraPARI dengan bisnis model itu; People ikut definisi di halaman GraPARI
+            const csArr = bmSel ? ihBmCsArr() : a.cs;
             for (let i = 0; i < IH.n; i++) {
                 const s = a.nps[i], c = a.ctp[i];
-                if (!s || !c || !ihBasisOk(i) || !ihMonthOk(a.month[i])) continue;
+                if (!s || !c || !ihMonthOk(a.month[i])) continue;
+                if (ihState.people && !csArr[i]) continue;
+                if (bmSel && (c !== 2 || a.bm[i] !== bmSel)) continue;
                 if (area && a.area[i] !== area) continue;
                 if (region && a.region[i] !== region) continue;
                 const g = out[arr[i]] || (out[arr[i]] = [ihNew(), ihNew(), ihNew(), ihNew()]);
@@ -2978,11 +3003,14 @@ self.onmessage = async (e) => {
             ids.forEach(id => geo[id].forEach((o, c) => ihAdd(tot[c], o)));
             const arrow = k => key === k ? (dir < 0 ? ' ↓' : ' ↑') : '';
             const lvlName = ({ area: 'Area', region: 'Region', branch: DS().branch, city: 'City', sto: 'STO' })[level] || 'Area';
-            const gc = ihState.geoCtp;
-            document.getElementById('ihGeoCtp').value = String(gc);
+            const bmSel = ihState.geoBm || 0;
+            [['ihGeoBmAll', 0], ['ihGeoBmTomo', 1], ['ihGeoBmMomo', 2]].forEach(([id, v]) => document.getElementById(id).setAttribute('aria-pressed', String(bmSel === v)));
+            const gc = bmSel ? 2 : ihState.geoCtp;            // TOMO/MOMO selalu tampil sebagai tabel GraPARI
+            const selC = document.getElementById('ihGeoCtp');
+            selC.value = String(bmSel ? 2 : ihState.geoCtp); selC.disabled = !!bmSel;
             const scope0 = [ihState.geoArea ? L.area[ihState.geoArea] : '', level !== 'area' && ihState.geoRegion ? L.region[ihState.geoRegion] : ''].filter(Boolean).join(' · ') || 'Nasional';
             if (gc >= 0) {
-                const cName = gc === 0 ? DS().assistedShort : IH_CTP[gc].name;
+                const cName = bmSel ? `GraPARI ${bmSel === 1 ? 'TOMO' : 'MOMO'}` : gc === 0 ? DS().assistedShort : IH_CTP[gc].name;
                 const idsC = ids.filter(id => ihTot(geo[id][gc]) > 0);
                 const h = `<tr><th><button class="font-semibold" onclick="ihGeoSort('name')">${lvlName}${arrow('name')}</button></th>
                     <th>Detractor</th><th>Passive</th><th>Promotor</th>
@@ -3025,7 +3053,12 @@ self.onmessage = async (e) => {
                          bad: { name: 'Kurang', color: 'var(--bad)', chip: 'chip-bad' }, na: { name: 'Sampel kecil', color: '#c3c9d6', chip: 'chip-na' } };
 
         // People khusus GraPARI TOMO/MOMO: Mobile bisa pakai predef_1 (csB) atau predef_2 (cs)
-        const ihBmCsArr = () => (ihState.peopleDef === 'p1' && IH.a.csB && DS().peopleDefs) ? IH.a.csB : IH.a.cs;
+        const ihBmCsArr = () => {
+            if (!DS().peopleDefs || !IH.a.csB) return IH.a.cs;
+            if (ihState.peopleDef === 'p1') return IH.a.csB;
+            if (ihState.peopleDef === 'mix') return IH.a.csM || IH.a.cs;
+            return IH.a.cs;
+        };
         function ihRenderBm() {
             const bmCs = ihBmCsArr();
             const a = IH.a, L = IH.labels, model = ihState.model;
@@ -3321,7 +3354,7 @@ self.onmessage = async (e) => {
         // ---------- Export PowerPoint (template CCSQM) ----------
         function ihDeckData() {
             const now = new Date();
-            return ihPptData(IH, { ds: DS(), bmPeopleP1: !!(DS().peopleDefs && ihState.peopleDef === 'p1'), period: ihState.period, people: ihState.people,
+            return ihPptData(IH, { ds: DS(), bmPeopleP1: !!(DS().peopleDefs && ihState.peopleDef === 'p1'), bmCsArr: ihBmCsArr(), period: ihState.period, people: ihState.people,
                                    target: ihState.target, minN: ihState.minN, generated: `${IH_MONTHS_LONG[now.getMonth()]} ${now.getFullYear()}` });
         }
         function ihDeckFileBase() {
@@ -3356,7 +3389,7 @@ self.onmessage = async (e) => {
             try {
                 await new Promise(r => setTimeout(r, 30));
                 const now = new Date();
-                const D = ihPptData(IH, { ds: DS(), bmPeopleP1: !!(DS().peopleDefs && ihState.peopleDef === 'p1'), period: ihState.period, people: ihState.people, target: ihState.target, minN: ihState.minN,
+                const D = ihPptData(IH, { ds: DS(), bmPeopleP1: !!(DS().peopleDefs && ihState.peopleDef === 'p1'), bmCsArr: ihBmCsArr(), period: ihState.period, people: ihState.people, target: ihState.target, minN: ihState.minN,
                                           generated: `${IH_MONTHS_LONG[now.getMonth()]} ${now.getFullYear()}` });
                 const pres = ihPptBuild(PptxGenJS, D, IH_PPT_ASSETS);
                 const buf = await pres.write({ outputType: 'arraybuffer' });
