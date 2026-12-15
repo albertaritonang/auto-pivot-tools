@@ -1359,6 +1359,11 @@ function makeIngestor(mode) {
                 cs = PEOPLE_PREDEF2.some(k => p2.includes(k)) ? 1 : 0;
                 // predef_1; file tanpa predef_1 (mis. Veronika) memakai "reason desc" yang isinya setara
                 csB = PEOPLE_PREDEF1.has((idx.predef1 >= 0 ? g('predef1') : g('reason')).trim().toLowerCase().replace(/\s+/g, ' ')) ? 1 : 0;
+                if (idx.predef1 < 0 && idx.predef2 < 0) {
+                    // file tanpa predef_1 & predef_2 (Veronika, GraPARI Online): People dari "reason desc"
+                    const rr = g('reason').trim().toLowerCase().replace(/\s+/g, ' ');
+                    cs = csB = (PEOPLE_PREDEF1.has(rr) || PEOPLE_PREDEF2.some(k => rr.includes(k))) ? 1 : 0;
+                }
                 regionRaw = regionFromCode(g('region'));
                 if (!regionRaw || /^0+$/.test(regionRaw)) regionRaw = regionFromCode(g('regionCode'));
             } else {
@@ -5228,7 +5233,7 @@ ${lines.join('\n')}`;
     const NA_CH = [
         { key: 'express',  name: 'GraPARI Express', color: '#f08c00', match: /express/i,               hint: 'GraPARI Express' },
         { key: 'veronika', name: 'Veronika',        color: '#7c3aed', match: /vero/i,                  hint: 'Vero' },
-        { key: 'online',   name: 'GraPARI Online',  color: '#0ea5e9', match: /grapari[\s_-]*online/i,  hint: 'GraPARI Online' }
+        { key: 'online',   name: 'GraPARI Online',  color: '#0ea5e9', match: /grapari[\s_-]*online|\bgol\b/i, hint: 'GraPARI Online” atau “GOL' }
     ];
     const NA = { listed: false, listing: null, listErr: '', ch: {}, busy: false, chart: null, wilCh: 'all', wilLevel: 'area' };
     NA_CH.forEach(c => { NA.ch[c.key] = { status: 'idle', msg: '', p: 0, file: null, data: null }; });
