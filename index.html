@@ -405,6 +405,28 @@
             .chat-wide-btn { display: none !important; }
         }
         @media (prefers-reduced-motion: reduce) { .pin .ring { display: none; } }
+        /* Non-Assisted */
+        .side-nav .na-only.hidden, .side-cap.na-only.hidden { display: none !important; }
+        .na-badge { display: inline-block; margin-left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; color: #fff; background: var(--red); border-radius: 99px; padding: 1px 7px; vertical-align: 1px; }
+        .na-files { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: var(--muted); }
+        .na-file { display: inline-flex; align-items: center; gap: 7px; }
+        .na-file i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+        .na-file b { color: var(--ink); font-weight: 600; }
+        .na-reload { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 4px 10px; background: var(--surface, #fff); }
+        .na-reload:hover { color: var(--ink); }
+        .na-miss { color: var(--muted); }
+        .na-err { color: var(--red); }
+        .na-load { color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+        .na-spin { width: 14px; height: 14px; border-radius: 99px; border: 2px solid var(--line); border-top-color: var(--red); animation: naSpin .8s linear infinite; flex: none; }
+        @keyframes naSpin { to { transform: rotate(360deg); } }
+        .na-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .na-cmp > div { background: var(--soft); border-radius: 12px; padding: 12px; }
+        .na-cmp small { display: block; font-size: 12px; color: var(--muted); }
+        .na-cmp b { display: block; font-size: 22px; font-weight: 800; margin: 2px 0; }
+        .na-bar { display: flex; height: 10px; border-radius: 9px; overflow: hidden; background: var(--soft); }
+        .na-bar i { display: block; height: 100%; }
+        .na-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+        .na-leg span:before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--c); margin-right: 6px; }
         .auth-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; }
         .auth-box.hidden { display: none; }
         .auth-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-weight: 600; color: var(--ink); }
@@ -543,7 +565,7 @@
         </div>
 
         <nav id="ihNav" class="hidden side-nav" aria-label="Topik">
-            <div class="side-cap">Menu</div>
+            <div id="navCapMain" class="side-cap">Menu</div>
             <a class="navlink" href="#sec-assisted" data-page="sec-assisted">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>
                 <span>Assisted CTP</span></a>
@@ -562,6 +584,13 @@
             <a class="navlink" href="#sec-grapari" data-page="sec-grapari">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.1-7-11a7 7 0 0114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
                 <span>GraPARI TOMO & MOMO</span></a>
+            <div class="side-cap na-only hidden" style="margin-top:12px">Non-Assisted <span class="na-badge">BARU</span></div>
+            <a class="navlink na-only hidden" href="#sec-na" data-page="sec-na">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="3"/><path stroke-linecap="round" d="M10 17h4"/></svg>
+                <span>Non-Assisted Channel</span></a>
+            <a class="navlink na-only hidden" href="#sec-na-wil" data-page="sec-na-wil">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>
+                <span>Wilayah Non-Assisted</span></a>
         </nav>
 
         <div class="side-foot">
@@ -731,6 +760,45 @@
                             <input id="ihGeoSearch" type="search" placeholder="denpasar, medan" title="Bisa lebih dari satu: pisahkan dengan koma" class="ctl w-60" oninput="ihSet({geoSearch:this.value})"></div>
                     </div>
                     <div class="card p-5"><div id="ihGeoTable" class="overflow-x-auto"></div></div>
+                </section>
+
+                <!-- ============ Non-Assisted Mobile ============ -->
+                <section id="sec-na" class="topic space-y-5">
+                    <div class="topic-head">
+                        <div class="min-w-0"><h2>tNPS Non-Assisted — GraPARI Express, Veronika, GraPARI Online</h2>
+                        <p>Kanal layanan mandiri / digital Mobile. Data dari file terpisah di folder Drive yang sama dengan raw data Mobile; rumus tNPS sama (Promotor − Detractor) / Total Responden ber-msisdn. Periode dan basis responden di atas ikut berlaku; People (CS) mengikuti definisi di halaman GraPARI.</p></div>
+                    </div>
+                    <div id="naFiles" class="na-files"></div>
+                    <div id="naCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                        <div class="card p-5 xl:col-span-2"><h3 class="font-bold">Tren tNPS per Channel</h3><p class="text-xs text-[var(--muted)] mb-3">Per bulan</p>
+                            <div style="position:relative;height:300px"><canvas id="naTrend"></canvas></div>
+                            <p id="naTrendEmpty" class="text-sm text-[var(--muted)]">Grafik muncul setelah data channel termuat.</p></div>
+                        <div class="card p-5"><h3 class="font-bold">Assisted vs Non-Assisted</h3><p class="text-xs text-[var(--muted)] mb-3">Mobile, periode yang sama</p><div id="naCmp"></div></div>
+                    </div>
+                    <div id="naTables" class="grid grid-cols-1 xl:grid-cols-3 gap-4"></div>
+                </section>
+                <section id="sec-na-wil" class="topic space-y-5">
+                    <div class="topic-head">
+                        <div class="min-w-0"><h2>Wilayah Non-Assisted</h2>
+                        <p>tNPS GraPARI Express, Veronika, dan GraPARI Online per Area, Region, atau Kota/Kab (dari kolom area, new regional, dan city_kabupaten di tiap baris survei).</p></div>
+                    </div>
+                    <div class="filter-bar">
+                        <div><span class="ctl-label">Channel</span>
+                            <div class="seg whitespace-nowrap" role="group" aria-label="Channel Non-Assisted">
+                                <button id="naWilAll" aria-pressed="true" onclick="naSetWil({wilCh:'all'})">Semua</button>
+                                <button id="naWil_express" aria-pressed="false" onclick="naSetWil({wilCh:'express'})">GraPARI Express</button>
+                                <button id="naWil_veronika" aria-pressed="false" onclick="naSetWil({wilCh:'veronika'})">Veronika</button>
+                                <button id="naWil_online" aria-pressed="false" onclick="naSetWil({wilCh:'online'})">GraPARI Online</button>
+                            </div></div>
+                        <div><span class="ctl-label">Level</span>
+                            <div class="seg whitespace-nowrap" role="group" aria-label="Level wilayah">
+                                <button id="naWilLv_area" aria-pressed="true" onclick="naSetWil({wilLevel:'area'})">Area</button>
+                                <button id="naWilLv_region" aria-pressed="false" onclick="naSetWil({wilLevel:'region'})">Region</button>
+                                <button id="naWilLv_city" aria-pressed="false" onclick="naSetWil({wilLevel:'city'})">Kota/Kab</button>
+                            </div></div>
+                    </div>
+                    <div class="card p-5"><div id="naWilTable" class="overflow-x-auto"></div></div>
                 </section>
 
                 <!-- ============ 6. GraPARI TOMO & MOMO ============ -->
@@ -4948,6 +5016,9 @@ ${lines.join('\n')}`;
             return new Blob(parts, { type: 'text/csv' });
         }
 
+        // dipakai modul Non-Assisted (file ekstra di folder yang sama)
+        window.tnpsDrive = { apiKey: DRIVE.apiKey, folder: DRIVE.folder, cacheGet, cachePut, httpError };
+
         // Cari file pengganti terbaru di folder (dipakai kalau ID file lama sudah tidak ada)
         const FOUND_KEY = 'tnps_drive_found_';
         function foundGet(mode) { try { return localStorage.getItem(FOUND_KEY + mode) || ''; } catch (e) { return ''; } }
@@ -5069,6 +5140,259 @@ ${lines.join('\n')}`;
         document.getElementById('authUser').textContent = name;
         document.getElementById('authBox').classList.remove('hidden');
     })();
+    </script>
+    <script>
+    /* =====================================================================
+       NON-ASSISTED MOBILE: GraPARI Express, Veronika, GraPARI Online
+       Raw data: file terpisah di folder Drive yang sama. File dicari menurut
+       nama (lihat NA_CH.match), dibaca dengan mesin yang sama seperti Mobile,
+       dan baru diunduh saat menu Non-Assisted dibuka.
+       ===================================================================== */
+    const NA_CH = [
+        { key: 'express',  name: 'GraPARI Express', color: '#f08c00', match: /express/i,               hint: 'GraPARI Express' },
+        { key: 'veronika', name: 'Veronika',        color: '#7c3aed', match: /veroni[ck]a/i,           hint: 'Veronica' },
+        { key: 'online',   name: 'GraPARI Online',  color: '#0ea5e9', match: /grapari[\s_-]*online/i,  hint: 'GraPARI Online' }
+    ];
+    const NA = { listed: false, listing: null, listErr: '', ch: {}, busy: false, chart: null, wilCh: 'all', wilLevel: 'area' };
+    NA_CH.forEach(c => { NA.ch[c.key] = { status: 'idle', msg: '', p: 0, file: null, data: null }; });
+
+    const naColorTotal = () => (typeof IH_CTP !== 'undefined' ? IH_CTP[0].color : '#13265c');
+    const naIsPage = () => typeof UI !== 'undefined' && (UI.page === 'sec-na' || UI.page === 'sec-na-wil');
+
+    // ---------- Drive ----------
+    async function naList() {
+        const D = window.tnpsDrive;
+        if (!D || !D.apiKey || !D.folder) throw new Error('Sambungan Google Drive belum diatur.');
+        const q = `'${D.folder}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`;
+        const u = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+            '&orderBy=modifiedTime%20desc&pageSize=100&fields=files(id%2Cname%2Csize%2CmodifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true&key=' + encodeURIComponent(D.apiKey);
+        const r = await fetch(u);
+        if (!r.ok) throw await D.httpError(r);
+        return (await r.json()).files || [];
+    }
+    async function naDownload(c, f) {
+        const D = window.tnpsDrive, st = NA.ch[c.key];
+        const r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true&key=' + encodeURIComponent(D.apiKey));
+        if (!r.ok) throw await D.httpError(r);
+        const total = +f.size || +r.headers.get('content-length') || 0;
+        if (!r.body || !r.body.getReader) return await r.blob();
+        const reader = r.body.getReader(), parts = []; let got = 0, tick = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(value); got += value.length;
+            if (total && Date.now() - tick > 300) { tick = Date.now(); st.p = got / total; st.msg = `Mengunduh ${(total / 1048576).toFixed(0)} MB · ${Math.round(st.p * 100)}%`; naRenderIfOpen(); }
+        }
+        return new Blob(parts, { type: 'text/csv' });
+    }
+    function naParse(blob, name) {
+        return new Promise((res, rej) => {
+            const src = document.getElementById('ihWorkerSrc').textContent;
+            let w;
+            try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
+            catch (e) { return rej(new Error('Browser tidak mendukung Web Worker.')); }
+            w.onmessage = e => {
+                const m = e.data;
+                if (m.type === 'done') { w.terminate(); res(m.data); }
+                else if (m.type === 'error') { w.terminate(); rej(new Error(m.message)); }
+            };
+            w.onerror = e => { e.preventDefault && e.preventDefault(); w.terminate(); rej(new Error('File tidak bisa dibaca.')); };
+            w.postMessage({ file: new File([blob], name, { type: 'text/csv' }), master: (typeof bisnisModelMaster !== 'undefined' ? bisnisModelMaster : {}), mode: 'mobile' });
+        });
+    }
+    async function naLoadAll() {
+        if (NA.busy) return;
+        NA.busy = true;
+        try {
+            if (!NA.listed) {
+                NA_CH.forEach(c => { if (NA.ch[c.key].status === 'idle') { NA.ch[c.key].status = 'loading'; NA.ch[c.key].msg = 'Mencari file di Google Drive…'; } });
+                naRenderIfOpen();
+                try { NA.files = await naList(); NA.listed = true; NA.listErr = ''; }
+                catch (e) {
+                    NA.listErr = (e && e.message) || String(e);
+                    NA_CH.forEach(c => { const s = NA.ch[c.key]; if (s.status === 'loading') { s.status = 'error'; s.msg = 'Folder Drive tidak bisa dibaca. ' + NA.listErr; } });
+                    return;
+                }
+            }
+            for (const c of NA_CH) {
+                const st = NA.ch[c.key];
+                if (st.status === 'ready') continue;
+                const f = NA.files.find(x => c.match.test(x.name || ''));
+                if (!f) { st.status = 'missing'; st.msg = ''; continue; }
+                st.status = 'loading'; st.file = f; st.p = 0; st.msg = 'Menyiapkan…'; naRenderIfOpen();
+                try {
+                    const D = window.tnpsDrive, ck = 'na_' + c.key;
+                    const cached = await D.cacheGet(ck);
+                    let blob;
+                    if (cached && cached.id === f.id && cached.modifiedTime === f.modifiedTime && cached.blob) blob = cached.blob;
+                    else { blob = await naDownload(c, f); st.msg = 'Menyimpan di browser…'; naRenderIfOpen(); await D.cachePut(ck, { id: f.id, modifiedTime: f.modifiedTime, name: f.name, blob }); }
+                    st.msg = 'Membaca data…'; naRenderIfOpen();
+                    const d = await naParse(blob, f.name);
+                    if (!d.n) throw new Error('Tidak ada baris data (cek kolom msisdn & nps_category).');
+                    const a = d.arrays, csM = new Uint8Array(d.n), mset = new Set();
+                    for (let i = 0; i < d.n; i++) { csM[i] = (a.month[i] >= 1 && a.month[i] <= 5) ? a.csB[i] : a.cs[i]; if (a.month[i]) mset.add(a.month[i]); }
+                    a.csM = csM;
+                    st.data = { a, n: d.n, labels: d.labels, months: [...mset].sort((x, y) => x - y), fileName: f.name };
+                    st.status = 'ready'; st.msg = '';
+                } catch (e) { st.status = 'error'; st.msg = (e && e.message) || String(e); }
+                naRenderIfOpen();
+            }
+        } finally { NA.busy = false; naRenderIfOpen(); }
+    }
+    function naReload() {
+        NA.listed = false; NA.files = null;
+        NA_CH.forEach(c => { const s = NA.ch[c.key]; if (s.status !== 'ready') { s.status = 'idle'; s.msg = ''; } });
+        naLoadAll();
+    }
+
+    // ---------- Hitung ----------
+    // People (CS) untuk Non-Assisted mengikuti definisi di halaman GraPARI (default: Sesuai rekap tim)
+    function naCsArr(a) { const d = ihState.peopleDef; return d === 'p1' ? a.csB : d === 'p2' ? a.cs : (a.csM || a.cs); }
+    function naAgg(key) {
+        const st = NA.ch[key]; if (st.status !== 'ready') return null;
+        const { a, n } = st.data, cs = naCsArr(a), tot = ihNew(), byM = {};
+        for (let i = 0; i < n; i++) {
+            const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i])) continue;
+            if (ihState.people && !cs[i]) continue;
+            tot[s]++;
+            if (a.month[i]) (byM[a.month[i]] || (byM[a.month[i]] = ihNew()))[s]++;
+        }
+        return { tot, byM };
+    }
+    function naAssisted() {
+        const M = IH_STORE.mobile; if (!M) return null;
+        const a = M.a, o = ihNew();
+        for (let i = 0; i < M.n; i++) {
+            const s = a.nps[i], c = a.ctp[i];
+            if (!s || !c || !ihMonthOk(a.month[i]) || (ihState.people && !a.cs[i])) continue;
+            o[s]++;
+        }
+        return o;
+    }
+
+    // ---------- Tampilan ----------
+    function naStatusHtml(c) {
+        const st = NA.ch[c.key];
+        if (st.status === 'missing') return `<span class="na-miss">Belum ada file. Upload ke folder Drive dengan nama yang mengandung “${c.hint}”.</span>`;
+        if (st.status === 'error') return `<span class="na-err">Gagal dimuat: ${ihEsc(st.msg)}</span>`;
+        if (st.status !== 'ready') return `<span class="na-load"><span class="na-spin"></span>${ihEsc(st.msg || 'Menunggu…')}</span>`;
+        return '';
+    }
+    function naRenderIfOpen() { if (naIsPage() && currentMode === 'mobile') naRender(); }
+    function naRender() {
+        if (UI.page === 'sec-na-wil') return naRenderWil();
+        const per = ihPeriodTxt(), ppl = ihState.people ? ' · People' : '';
+        const aggs = {}, total = ihNew(), totM = {};
+        NA_CH.forEach(c => {
+            const g = naAgg(c.key); aggs[c.key] = g; if (!g) return;
+            ihAdd(total, g.tot);
+            Object.entries(g.byM).forEach(([m, o]) => ihAdd(totM[m] || (totM[m] = ihNew()), o));
+        });
+        const ready = NA_CH.filter(c => aggs[c.key]);
+        // berkas
+        document.getElementById('naFiles').innerHTML = NA_CH.map(c => {
+            const st = NA.ch[c.key];
+            const t = st.status === 'ready' ? `<b>${ihEsc(st.data.fileName)}</b> · ${ihFmt(st.data.n)} baris` : st.status === 'missing' ? 'belum ada file' : st.status === 'error' ? 'gagal dimuat' : 'memuat…';
+            return `<span class="na-file"><i style="background:${c.color}"></i>${c.name}: ${t}</span>`;
+        }).join('') + `<button type="button" class="na-reload" onclick="naReload()" title="Cari ulang file di folder Drive">Muat ulang</button>`;
+        // kartu
+        const card = (label, color, o, extra) => `<div class="card p-5" style="border-top:4px solid ${color}">
+            <div class="kpi-label">${label}</div>
+            ${o ? `<div class="text-3xl font-extrabold mt-1 tabular">${ihPct(ihNps(o))}</div>
+            <div class="text-sm text-[var(--muted)] mt-1">${ihFmt(ihTot(o))} responden · ${ihEsc(per)}${ppl}</div>` : `<div class="text-sm mt-3">${extra}</div>`}</div>`;
+        document.getElementById('naCards').innerHTML =
+            card('TOTAL NON-ASSISTED', naColorTotal(), ready.length ? total : null, ready.length ? '' : '<span class="na-load">Menunggu data channel…</span>') +
+            NA_CH.map(c => card(c.name.toUpperCase(), c.color, aggs[c.key] && aggs[c.key].tot, naStatusHtml(c))).join('');
+        // perbandingan
+        const asst = naAssisted();
+        const tA = asst ? ihTot(asst) : 0, tN = ihTot(total), share = tA + tN ? tN / (tA + tN) * 100 : 0;
+        document.getElementById('naCmp').innerHTML = `
+            <div class="na-cmp"><div><small>Assisted (CC + GraPARI + E-Care)</small><b class="tabular">${asst ? ihPct(ihNps(asst)) : '–'}</b><small>${ihFmt(tA)} responden</small></div>
+            <div><small>Non-Assisted${ready.length < NA_CH.length ? ` (${ready.length} dari ${NA_CH.length} channel)` : ''}</small><b class="tabular">${ready.length ? ihPct(ihNps(total)) : '–'}</b><small>${ihFmt(tN)} responden</small></div></div>
+            <div class="text-xs text-[var(--muted)] mt-4 mb-1">Porsi responden</div>
+            <div class="na-bar"><i style="width:${100 - share}%;background:var(--red)"></i><i style="width:${share}%;background:${naColorTotal()}"></i></div>
+            <div class="na-leg"><span style="--c:var(--red)">Assisted ${ihPct(100 - share, 0)}</span><span style="--c:${naColorTotal()}">Non-Assisted ${ihPct(share, 0)}</span></div>`;
+        // tren
+        const months = [...new Set(ready.flatMap(c => NA.ch[c.key].data.months))].sort((x, y) => x - y).filter(ihMonthOk);
+        const sets = [{ label: 'Total Non-Assisted', color: naColorTotal(), byM: totM, w: 3.5 }].concat(ready.map(c => ({ label: c.name, color: c.color, byM: aggs[c.key].byM, w: 2.5 })));
+        if (NA.chart) { NA.chart.destroy(); NA.chart = null; }
+        const cv = document.getElementById('naTrend');
+        document.getElementById('naTrendEmpty').classList.toggle('hidden', !!months.length);
+        if (months.length && window.Chart) {
+            NA.chart = new Chart(cv, {
+                type: 'line',
+                data: { labels: months.map(m => ihMonthLbl(m)), datasets: sets.map(d => ({ label: d.label, borderColor: d.color, backgroundColor: d.color, borderWidth: d.w, tension: .3, pointRadius: 4, spanGaps: true,
+                    data: months.map(m => { const v = d.byM[m] ? ihNps(d.byM[m]) : null; return v === null ? null : +v.toFixed(2); }) })) },
+                options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Poppins', weight: '600' } } },
+                        tooltip: { callbacks: { label: ctx => { const o = sets[ctx.datasetIndex].byM[months[ctx.dataIndex]]; return ` ${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(2)}% (${ihFmt(o ? ihTot(o) : 0)} responden)`; } } } },
+                    scales: { y: { ticks: { callback: v => v + '%' }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || '#eef0f5' } }, x: { grid: { display: false } } } }
+            });
+        }
+        // tabel per bulan
+        const selM = ihState.period === 'all' ? null : +ihState.period;
+        document.getElementById('naTables').innerHTML = NA_CH.map(c => {
+            const g = aggs[c.key];
+            const body = g ? (() => {
+                const rows = NA.ch[c.key].data.months.filter(ihMonthOk).map(m => ({ label: ihMonthLbl(m), o: g.byM[m] || ihNew(), sel: m === selM }));
+                rows.push({ label: 'Total', o: g.tot, cls: 'total' });
+                return `<div class="overflow-x-auto">${ihCountTable(rows, { compact: true })}</div>`;
+            })() : `<p class="text-sm">${naStatusHtml(c)}</p>`;
+            return `<div class="card p-4"><div class="flex items-center gap-2 mb-3"><span class="w-3 h-3 rounded-full" style="background:${c.color}"></span><h4 class="font-bold">${c.name}${ihState.people ? ' — People (CS)' : ''}</h4></div>${body}</div>`;
+        }).join('');
+    }
+    function naRenderWil() {
+        const L = { area: 'Area', region: 'Region', city: 'Kota/Kab' }, lvl = NA.wilLevel, sel = NA.wilCh;
+        [['naWilAll', 'all']].concat(NA_CH.map(c => ['naWil_' + c.key, c.key])).forEach(([id, v]) => { const b = document.getElementById(id); if (b) b.setAttribute('aria-pressed', String(sel === v)); });
+        ['area', 'region', 'city'].forEach(k => document.getElementById('naWilLv_' + k).setAttribute('aria-pressed', String(lvl === k)));
+        const out = {}, chans = NA_CH.filter(c => (sel === 'all' || sel === c.key) && NA.ch[c.key].status === 'ready');
+        chans.forEach(c => {
+            const { a, n, labels } = NA.ch[c.key].data, arr = a[lvl], lab = labels[lvl] || [], cs = naCsArr(a);
+            for (let i = 0; i < n; i++) {
+                const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i])) continue;
+                if (ihState.people && !cs[i]) continue;
+                const k = (lab[arr[i]] || '').trim() || `(${L[lvl].toLowerCase()} kosong)`;
+                (out[k] || (out[k] = ihNew()))[s]++;
+            }
+        });
+        const names = Object.keys(out).sort((x, y) => ihTot(out[y]) - ihTot(out[x]));
+        const tot = ihNew(); names.forEach(k => ihAdd(tot, out[k]));
+        const chName = sel === 'all' ? 'Total Non-Assisted' : NA_CH.find(c => c.key === sel).name;
+        const color = sel === 'all' ? naColorTotal() : NA_CH.find(c => c.key === sel).color;
+        const r = (name, o, cls = '') => { const t = ihTot(o), v = ihNps(o); return `<tr class="${cls}"><td>${ihEsc(name)}</td>
+            <td class="tabular">${ihFmt(o[3])}</td><td class="tabular">${ihFmt(o[2])}</td><td class="tabular">${ihFmt(o[1])}</td>
+            <td class="tabular font-semibold">${ihFmt(t)}</td><td class="tabular">${t ? ihPct(o[1] / t * 100, 1) : '–'}</td><td class="tabular">${t ? ihPct(o[3] / t * 100, 1) : '–'}</td>
+            <td>${ihChip(v)}</td><td class="min-w-[140px]"><div class="bar-track" style="height:8px"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${color}"></div></div></td></tr>`; };
+        const pending = NA_CH.filter(c => (sel === 'all' || sel === c.key) && NA.ch[c.key].status !== 'ready');
+        const note = pending.length ? `<p class="text-sm mb-3">${pending.map(c => `<b>${c.name}</b>: ${naStatusHtml(c)}`).join('<br>')}</p>` : '';
+        document.getElementById('naWilTable').innerHTML = note + (names.length
+            ? `<p class="text-sm text-[var(--muted)] mb-3">${chName} · ${names.length} ${L[lvl].toLowerCase()} · ${ihEsc(ihPeriodTxt())}${ihState.people ? ' · People (CS)' : ''}</p>
+               <table class="ih-table"><tr><th>${L[lvl]}</th><th>Detractor</th><th>Passive</th><th>Promotor</th><th>Total Responden</th><th>% Promotor</th><th>% Detractor</th><th>tNPS</th><th></th></tr>
+               ${names.map(k => r(k, out[k])).join('')}${r('Total', tot, 'total')}</table>`
+            : (pending.length ? '' : '<p class="text-sm text-[var(--muted)]">Tidak ada responden untuk pilihan ini.</p>'));
+    }
+    function naSetWil(patch) { Object.assign(NA, patch); naRenderWil(); }
+
+    // ---------- Sambungan ke dashboard ----------
+    function naSyncMode() {
+        const mob = currentMode === 'mobile';
+        document.querySelectorAll('.na-only').forEach(el => el.classList.toggle('hidden', !mob));
+        const cap = document.getElementById('navCapMain'); if (cap) cap.textContent = mob ? 'Assisted' : 'Menu';
+        if (!mob && naIsPage()) uiGo('sec-assisted');
+    }
+    {
+        const baseGo = uiGo;
+        uiGo = function (id, opts) {
+            if ((id === 'sec-na' || id === 'sec-na-wil') && currentMode !== 'mobile') id = 'sec-assisted';
+            baseGo(id, opts);
+            if (id === 'sec-na' || id === 'sec-na-wil') { naRender(); naLoadAll(); }
+        };
+        const baseShow = ihShowMode;
+        ihShowMode = function () { baseShow(); naSyncMode(); };
+        const baseRender = ihRender;
+        ihRender = function () { baseRender(); naRenderIfOpen(); };
+        naSyncMode();
+    }
     </script>
 </body>
 </html>
