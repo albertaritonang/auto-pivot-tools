@@ -1766,7 +1766,7 @@ self.onmessage = async (e) => {
         const vM = (c, m) => (m && C[c].byM[m]) ? nps(C[c].byM[m]) : null;
 
         /* 1. Cover */
-        photoSlide(`Laporan tNPS ${NM}`, `Assisted CTP & GraPARI TOMO/MOMO · ${D.periodLabel}${D.people ? ' · People (CS)' : ''}`, { big: true, date: D.generated });
+        photoSlide(`Laporan tNPS ${NM}`, `Assisted CTP & GraPARI TOMO/MOMO${D.na ? ' · Non-Assisted' : ''} · ${D.periodLabel}${D.people ? ' · People (CS)' : ''}`, { big: true, date: D.generated });
 
         /* 2. Agenda */
         {
@@ -2028,6 +2028,81 @@ self.onmessage = async (e) => {
             table(s, ['Mitra', 'GraPARI', 'Detractor', 'Passive', 'Promotor', 'Total', 'tNPS', 'People'], body, 0.5, 1.6, 12.33,
                 [4.13, 1.0, 1.15, 1.1, 1.15, 1.2, 1.3, 1.3], { rowH: Math.min(0.4, 5.0 / (body.length + 1)), fontSize: 12 });
             T(s, `Sumber: survei tNPS ${NM} ${D.periodLabel}${ms.length > shown.length ? ` · ${shown.length} dari ${ms.length} mitra terbesar` : ''} · urut jumlah responden · peringkat key message: mitra ≥100 responden`, 0.5, 6.88, 10, 0.24, { fontSize: 10, color: MUTED });
+        }
+
+        /* 19b. Non-Assisted (Mobile): GraPARI Express, Veronika, GraPARI Online */
+        if (D.na && D.na.channels.some(c => c.tot)) {
+            const NX = D.na, chs = NX.channels, ready = chs.filter(c => c.tot);
+            const mA = NX.months, mL = mA[mA.length - 1], mP = mA.length > 1 ? mA[mA.length - 2] : null;
+            const vAt = (byM, m) => (m && byM && byM[m]) ? nps(byM[m]) : null;
+            const totalCard = { name: 'Total Non-Assisted', tot: NX.total.tot, byM: NX.total.byM, col: RED, isTotal: true };
+            const naSrc = (s, extra) => T(s, `Sumber: survei tNPS ${NM} Non-Assisted ${D.periodLabel}${D.people ? ' · basis People (CS)' : ''}${extra ? ' · ' + extra : ''}`, 0.5, 6.88, 11.5, 0.24, { fontSize: 10, color: MUTED });
+            photoSlide('04 · Non-Assisted', 'GraPARI Express, Veronika, dan GraPARI Online', { date: D.generated });
+            {
+                const best = ready.slice().sort((a, b) => nps(b.tot) - nps(a.tot))[0];
+                const s = content('tNPS Non-Assisted per Channel', `Total Non-Assisted ${pct(nps(NX.total.tot))} dari ${num(tot(NX.total.tot))} responden · tertinggi ${best.name} (${pct(nps(best.tot))})`);
+                [totalCard].concat(chs).forEach((c, i) => {
+                    const x = 0.5 + i * 3.15, y = 1.6, w = 2.95, h = 5.0;
+                    rect(s, x, y, w, h, c.isTotal ? TINT : CARD, { round: 0.12 });
+                    T(s, c.name, x + 0.3, y + 0.3, w - 0.6, 0.4, { fontSize: 16, bold: true, color: c.isTotal ? RED : INK2 });
+                    T(s, D.basisLabel, x + 0.3, y + 0.7, w - 0.6, 0.3, { fontSize: 11, color: MUTED });
+                    if (!c.tot) { T(s, 'Data belum tersedia di Drive', x + 0.3, y + 1.3, w - 0.6, 0.8, { fontSize: 14, color: MUTED }); return; }
+                    T(s, fmt(nps(c.tot)), x + 0.3, y + 1.05, w - 0.6, 1.1, { fontSize: 54, bold: true, color: INK, valign: 'middle' });
+                    T(s, `% tNPS · ${num(tot(c.tot))} responden`, x + 0.3, y + 2.15, w - 0.6, 0.3, { fontSize: 11, color: INK2 });
+                    const a = vAt(c.byM, mL), b = vAt(c.byM, mP), d = delta(a, b);
+                    T(s, [{ text: `${mLbl(mL)}: ${pct(a)}`, options: { bold: true, breakLine: true } },
+                          { text: mP ? `${d === null ? '' : d >= 0 ? '▲ ' : '▼ '}${dTxt(d)} vs ${mLbl(mP)}` : '', options: { color: d === null ? MUTED : d >= 0 ? GOOD : BAD } }],
+                      x + 0.3, y + 2.75, w - 0.6, 0.75, { fontSize: 13 });
+                    s.addShape(pres.shapes.LINE, { x: x + 0.3, y: y + 3.7, w: w - 0.6, h: 0, line: { color: 'D9D9D9', width: 1 } });
+                    const share = c.isTotal ? NX.shareNA : tot(c.tot) / Math.max(1, tot(NX.total.tot)) * 100;
+                    T(s, [{ text: c.isTotal ? 'Porsi dari responden Mobile' : 'Porsi dari Non-Assisted', options: { breakLine: true, color: INK2 } },
+                          { text: pct(share), options: { bold: true, fontSize: 20, color: INK } }], x + 0.3, y + 3.85, w - 0.6, 0.9, { fontSize: 12 });
+                });
+                naSrc(s, 'tNPS = (Promotor − Detractor) / Total');
+            }
+            {
+                const sets = [totalCard].concat(ready);
+                const aL = vAt(NX.assistedByM, mL);
+                const s = content('Tren tNPS Non-Assisted per Channel', `${mLbl(mL)}: Non-Assisted ${pct(vAt(NX.total.byM, mL))} vs Assisted ${pct(aL)}`);
+                s.addChart(pres.charts.LINE, sets.map(c => ({ name: c.name, labels: mA.map(mLbl), values: mA.map(m => c.byM[m] ? +nps(c.byM[m]).toFixed(1) : null) })), {
+                    x: 0.5, y: 1.6, w: 8.3, h: 5.1, chartColors: sets.map(c => c.col), lineSize: 2.5, lineDataSymbol: 'circle', lineDataSymbolSize: 6,
+                    showLegend: true, legendPos: 'b', legendFontFace: FONT, legendFontSize: 11, legendColor: INK2,
+                    catAxisLabelFontFace: FONT, catAxisLabelFontSize: 10, catAxisLabelColor: INK2, valAxisLabelFontFace: FONT, valAxisLabelFontSize: 10, valAxisLabelColor: INK2,
+                    valAxisLabelFormatCode: '0"%"', valAxisMaxVal: 100, valGridLine: { color: 'E6E6E6', size: 0.75 }, catGridLine: { style: 'none' }, valAxisLineShow: false
+                });
+                const items = [`Assisted ${pct(NX.assisted ? nps(NX.assisted) : null)} (${num(NX.assisted ? tot(NX.assisted) : 0)} resp.) vs Non-Assisted ${pct(nps(NX.total.tot))} (${num(tot(NX.total.tot))} resp.)`]
+                    .concat(ready.map(c => `${c.name} ${mLbl(mL)}: ${pct(vAt(c.byM, mL))} (${dTxt(delta(vAt(c.byM, mL), vAt(c.byM, mP)))} vs ${mP ? mLbl(mP) : '–'})`))
+                    .concat(chs.filter(c => !c.tot).map(c => `${c.name}: data belum tersedia`));
+                insightPanel(s, 9.1, 1.6, 3.73, 5.1, 'Insight', items);
+                naSrc(s, '');
+            }
+            {
+                const naTable = (s, c, x) => {
+                    T(s, c.name, x, 1.5, 6.0, 0.35, { fontSize: 15, bold: true, color: c.isTotal ? RED : INK });
+                    if (!c.tot) { T(s, 'Data belum tersedia di Drive', x, 2.0, 6.0, 0.4, { fontSize: 13, color: MUTED }); return; }
+                    const body = mA.filter(m => c.byM[m]).map(m => { const o = c.byM[m]; return [mLbl(m), num(o[3]), num(o[2]), num(o[1]), num(tot(o)), chip(nps(o), 0)]; });
+                    const tr = ['Total', num(c.tot[3]), num(c.tot[2]), num(c.tot[1]), num(tot(c.tot)), chip(nps(c.tot), 0)]; tr.total = true; body.push(tr);
+                    table(s, ['Bulan', 'Detractor', 'Passive', 'Promotor', 'Total', 'tNPS'], body, x, 1.95, 6.0, [1.0, 1.05, 1.0, 1.05, 1.1, 0.8], { rowH: Math.min(0.36, 4.8 / (body.length + 1)), fontSize: 12 });
+                };
+                const list = [totalCard].concat(chs);
+                for (let i = 0; i < list.length; i += 2) {
+                    const pair = list.slice(i, i + 2);
+                    const s = content(`Rekap Bulanan ${pair.map(c => c.name).join(' & ')}`, pair.map(c => `${c.name}: ${c.tot ? pct(nps(c.tot)) : '–'}`).join(' · '));
+                    naTable(s, pair[0], 0.5); if (pair[1]) naTable(s, pair[1], 6.83);
+                    naSrc(s, 'tNPS = (Promotor − Detractor) / Total');
+                }
+            }
+            if (NX.regions && NX.regions.length) {
+                const rows = NX.regions.filter(r => r.name !== '(kosong)').slice(0, 13);
+                const top = rows.filter(r => tot(r.total) >= 30).sort((a, b) => nps(b.total) - nps(a.total));
+                const s = content('Non-Assisted per Region', top.length > 1 ? `${top[0].name} tertinggi (${pct(nps(top[0].total))}), ${top[top.length - 1].name} terendah (${pct(nps(top[top.length - 1].total))})` : '');
+                const head = ['Region'].concat(ready.map(c => c.name), ['Total Non-Assisted', 'Responden']);
+                const body = rows.map(r => [r.name].concat(ready.map(c => r.per[c.key] ? chip(nps(r.per[c.key])) : '–'), [chip(nps(r.total)), num(tot(r.total))]));
+                const tAll = ['Total'].concat(ready.map(c => chip(nps(c.tot))), [chip(nps(NX.total.tot)), num(tot(NX.total.tot))]); tAll.total = true; body.push(tAll);
+                const restW = (12.33 - 3.0) / (head.length - 1);
+                table(s, head, body, 0.5, 1.6, 12.33, [3.0].concat(head.slice(1).map(() => restW)), { rowH: Math.min(0.36, 5.0 / (body.length + 1)), fontSize: 12 });
+                naSrc(s, `${rows.length} region terbesar menurut jumlah responden · peringkat key message: region ≥30 responden`);
+            }
         }
 
         /* 20. Penutup */
@@ -3416,6 +3491,7 @@ self.onmessage = async (e) => {
                     .forEach(id => aoaG.push([lab[id] || '(kosong)', ...geo[id].flatMap(o => [r2(ihNps(o)), ihTot(o)])]));
                 XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaG), `CTP_per_${level === 'branch' && DS().key === 'mobile' ? 'kota_kab' : level}`);
             });
+            if (DS().key === 'mobile' && typeof naXlsxSheets === 'function') naXlsxSheets(wb, r2);
             XLSX.writeFile(wb, `rekap_tnps_${DS().key}_${ihState.period === 'all' ? ihFilePeriod().toLowerCase() : IH_MONTHS[+ihState.period - 1].toLowerCase()}_${IH.year}.xlsx`);
         }
 
@@ -5200,8 +5276,16 @@ ${lines.join('\n')}`;
             w.postMessage({ file: new File([blob], name, { type: 'text/csv' }), master: (typeof bisnisModelMaster !== 'undefined' ? bisnisModelMaster : {}), mode: 'mobile' });
         });
     }
-    async function naLoadAll() {
-        if (NA.busy) return;
+    function naLoadAll() {
+        if (NA.p) return NA.p;
+        NA.p = naLoadRun().finally(() => { NA.p = null; });
+        return NA.p;
+    }
+    async function naEnsure() {
+        const done = NA.listed && NA_CH.every(c => ['ready', 'missing', 'error'].includes(NA.ch[c.key].status));
+        if (!done) await naLoadAll();
+    }
+    async function naLoadRun() {
         NA.busy = true;
         try {
             if (!NA.listed) {
@@ -5248,12 +5332,12 @@ ${lines.join('\n')}`;
     // ---------- Hitung ----------
     // People (CS) untuk Non-Assisted mengikuti definisi di halaman GraPARI (default: Sesuai rekap tim)
     function naCsArr(a) { const d = ihState.peopleDef; return d === 'p1' ? a.csB : d === 'p2' ? a.cs : (a.csM || a.cs); }
-    function naAgg(key) {
+    function naAgg(key, people = ihState.people) {
         const st = NA.ch[key]; if (st.status !== 'ready') return null;
         const { a, n } = st.data, cs = naCsArr(a), tot = ihNew(), byM = {};
         for (let i = 0; i < n; i++) {
             const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i])) continue;
-            if (ihState.people && !cs[i]) continue;
+            if (people && !cs[i]) continue;
             tot[s]++;
             if (a.month[i]) (byM[a.month[i]] || (byM[a.month[i]] = ihNew()))[s]++;
         }
@@ -5261,13 +5345,71 @@ ${lines.join('\n')}`;
     }
     function naAssisted() {
         const M = IH_STORE.mobile; if (!M) return null;
-        const a = M.a, o = ihNew();
+        const a = M.a, o = ihNew(), byM = {};
         for (let i = 0; i < M.n; i++) {
             const s = a.nps[i], c = a.ctp[i];
             if (!s || !c || !ihMonthOk(a.month[i]) || (ihState.people && !a.cs[i])) continue;
             o[s]++;
+            if (a.month[i]) (byM[a.month[i]] || (byM[a.month[i]] = ihNew()))[s]++;
         }
+        o.byM = byM;
         return o;
+    }
+
+    // ---------- Data untuk Download PPT / PDF / Excel ----------
+    function naRegions(level, people = ihState.people) {
+        const out = {};
+        NA_CH.forEach(c => {
+            const st = NA.ch[c.key]; if (st.status !== 'ready') return;
+            const { a, n, labels } = st.data, arr = a[level], lab = labels[level] || [], cs = naCsArr(a);
+            for (let i = 0; i < n; i++) {
+                const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i]) || (people && !cs[i])) continue;
+                const k = (lab[arr[i]] || '').trim() || '(kosong)';
+                const r = out[k] || (out[k] = { name: k, per: {}, total: ihNew() });
+                (r.per[c.key] || (r.per[c.key] = ihNew()))[s]++; r.total[s]++;
+            }
+        });
+        return Object.values(out).sort((x, y) => ihTot(y.total) - ihTot(x.total));
+    }
+    function naExportData() {
+        if (!NA_CH.some(c => NA.ch[c.key].status === 'ready')) return null;
+        const total = { tot: ihNew(), byM: {} }, mset = new Set();
+        const channels = NA_CH.map(c => {
+            const g = naAgg(c.key);
+            if (g) { ihAdd(total.tot, g.tot); Object.entries(g.byM).forEach(([m, o]) => { mset.add(+m); ihAdd(total.byM[m] || (total.byM[m] = ihNew()), o); }); }
+            return { key: c.key, name: c.name, col: c.color.replace('#', '').toUpperCase(), tot: g ? g.tot : null, byM: g ? g.byM : {}, status: NA.ch[c.key].status };
+        });
+        const asst = naAssisted();
+        const tA = asst ? ihTot(asst) : 0, tN = ihTot(total.tot);
+        return { channels, total, months: [...mset].sort((x, y) => x - y), assisted: asst, assistedByM: asst ? asst.byM : {},
+                 shareNA: tA + tN ? tN / (tA + tN) * 100 : null, regions: naRegions('region') };
+    }
+    function naXlsxSheets(wb, r2) {
+        if (!NA_CH.some(c => NA.ch[c.key].status === 'ready')) return;
+        const aoa = [['Channel', 'Bulan', 'Detractor', 'Passive', 'Promotor', 'Total Responden', 'tNPS (%)', 'tNPS People (%)', 'Responden People']];
+        const tot = { all: { tot: ihNew(), byM: {} }, cs: { tot: ihNew(), byM: {} } };
+        const rowsFor = (name, gA, gC) => {
+            Object.keys(gA.byM).map(Number).sort((x, y) => x - y).forEach(m => {
+                const o = gA.byM[m], c = gC.byM[m] || ihNew();
+                aoa.push([name, ihMonthLbl(m), o[3], o[2], o[1], ihTot(o), r2(ihNps(o)), r2(ihNps(c)), ihTot(c)]);
+            });
+            aoa.push([name, 'Total', gA.tot[3], gA.tot[2], gA.tot[1], ihTot(gA.tot), r2(ihNps(gA.tot)), r2(ihNps(gC.tot)), ihTot(gC.tot)]);
+        };
+        NA_CH.forEach(c => {
+            const gA = naAgg(c.key, false), gC = naAgg(c.key, true);
+            if (!gA) { aoa.push([c.name, 'Data belum tersedia', '', '', '', '', '', '', '']); return; }
+            [['all', gA], ['cs', gC]].forEach(([k, g]) => { ihAdd(tot[k].tot, g.tot); Object.entries(g.byM).forEach(([m, o]) => ihAdd(tot[k].byM[m] || (tot[k].byM[m] = ihNew()), o)); });
+            rowsFor(c.name, gA, gC);
+        });
+        rowsFor('Total Non-Assisted', tot.all, tot.cs);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'NonAssisted_Bulanan');
+        const ready = NA_CH.filter(c => NA.ch[c.key].status === 'ready');
+        [['area', 'AREA'], ['region', 'REGION'], ['city', 'KOTA_KAB']].forEach(([lv, head]) => {
+            const rows = naRegions(lv, ihState.people);
+            const aoaG = [[head, ...ready.flatMap(c => [`${c.name} tNPS (%)`, `${c.name} Responden`]), 'Total Non-Assisted tNPS (%)', 'Total Non-Assisted Responden']];
+            rows.forEach(r => aoaG.push([r.name, ...ready.flatMap(c => { const o = r.per[c.key]; return o ? [r2(ihNps(o)), ihTot(o)] : ['', 0]; }), r2(ihNps(r.total)), ihTot(r.total)]));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaG), `NonAssisted_per_${lv === 'city' ? 'kota_kab' : lv}`);
+        });
     }
 
     // ---------- Tampilan ----------
@@ -5391,6 +5533,25 @@ ${lines.join('\n')}`;
         ihShowMode = function () { baseShow(); naSyncMode(); };
         const baseRender = ihRender;
         ihRender = function () { baseRender(); naRenderIfOpen(); };
+        // Download PPT / PDF / Excel di mode Mobile: muat dulu data Non-Assisted, lalu ikut dimasukkan
+        const basePptData = window.ihPptData;
+        window.ihPptData = function (IHx, opt) {
+            const D = basePptData(IHx, opt);
+            D.na = (currentMode === 'mobile') ? naExportData() : null;
+            return D;
+        };
+        const withNa = (fn, btnId) => async function () {
+            if (currentMode === 'mobile' && IH) {
+                const btn = document.getElementById(btnId), label = btn ? btn.textContent : '';
+                if (btn) { btn.disabled = true; btn.textContent = 'Memuat Non-Assisted…'; }
+                try { await naEnsure(); } catch (e) { console.warn(e); }
+                if (btn) { btn.disabled = false; btn.textContent = label; }
+            }
+            return fn.apply(this, arguments);
+        };
+        ihExport = withNa(ihExport, 'ihExportBtn');
+        ihExportPpt = withNa(ihExportPpt, 'ihPptBtn');
+        ihExportPdf = withNa(ihExportPdf, 'ihPdfBtn');
         naSyncMode();
     }
     </script>
