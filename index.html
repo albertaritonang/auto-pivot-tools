@@ -1273,7 +1273,7 @@ const WANT_MOBILE = {
 const WANT = {
     u2: ['unit_type2'], nps: ['nps', 'tnps', 'tnps type', 'tnps category', 'nps_category', 'nps category'], score: ['q1_ans', 'score', 'skor'],
     bulan: ['bulan', 'month', 'periode'], date: ['ts_call', 'survey_date', 'event_date', 'tanggal', 'date', 'tgl', 'created_at'],
-    week: ['week', 'minggu'], reason: ['reason_desc'], unit: ['unit_name', 'unit name', 'nama_unit'],
+    week: ['week', 'minggu'], reason: ['reason_desc', 'reason desc'], unit: ['unit_name', 'unit name', 'nama_unit'],
     area: ['area', 'nama_area'], region: ['region', 'regional', 'nama_regional', 'treg'],
     bm: ['bisnis model', 'bisnis_model', 'momo/tomo', 'momo/  tomo', 'momo tomo'], source: ['source', 'sumber'],
     branch: ['branch', 'cabang'], journey: ['journey'], mitra: ['mitra', 'nama mitra'],
@@ -1357,7 +1357,8 @@ function makeIngestor(mode) {
                 ctp = MOBILE_CTP[ut] || 0;
                 const p2 = g('predef2').toLowerCase();
                 cs = PEOPLE_PREDEF2.some(k => p2.includes(k)) ? 1 : 0;
-                csB = PEOPLE_PREDEF1.has(g('predef1').trim().toLowerCase().replace(/\s+/g, ' ')) ? 1 : 0;
+                // predef_1; file tanpa predef_1 (mis. Veronika) memakai "reason desc" yang isinya setara
+                csB = PEOPLE_PREDEF1.has((idx.predef1 >= 0 ? g('predef1') : g('reason')).trim().toLowerCase().replace(/\s+/g, ' ')) ? 1 : 0;
                 regionRaw = regionFromCode(g('region'));
                 if (!regionRaw || /^0+$/.test(regionRaw)) regionRaw = regionFromCode(g('regionCode'));
             } else {
@@ -1381,7 +1382,7 @@ function makeIngestor(mode) {
                 city: dicts.city.id(g('city')),
                 sto: dicts.sto.id(g('sto')),
                 ft: idx.text >= 0 ? textId(g('text')) : 0,
-                reason: dicts.reason.id(mobile ? g('predef1') : g('reason')),
+                reason: dicts.reason.id(mobile ? (idx.predef1 >= 0 ? g('predef1') : g('reason')) : g('reason')),
                 reason2: mobile ? dicts.reason2.id(g('predef2')) : 0
             });
         },
@@ -5226,7 +5227,7 @@ ${lines.join('\n')}`;
        ===================================================================== */
     const NA_CH = [
         { key: 'express',  name: 'GraPARI Express', color: '#f08c00', match: /express/i,               hint: 'GraPARI Express' },
-        { key: 'veronika', name: 'Veronika',        color: '#7c3aed', match: /veroni[ck]a/i,           hint: 'Veronica' },
+        { key: 'veronika', name: 'Veronika',        color: '#7c3aed', match: /vero/i,                  hint: 'Vero' },
         { key: 'online',   name: 'GraPARI Online',  color: '#0ea5e9', match: /grapari[\s_-]*online/i,  hint: 'GraPARI Online' }
     ];
     const NA = { listed: false, listing: null, listErr: '', ch: {}, busy: false, chart: null, wilCh: 'all', wilLevel: 'area' };
@@ -5314,6 +5315,7 @@ ${lines.join('\n')}`;
                     const d = await naParse(blob, f.name);
                     if (!d.n) throw new Error('Tidak ada baris data (cek kolom msisdn & nps_category).');
                     const a = d.arrays, csM = new Uint8Array(d.n), mset = new Set();
+                    if (!d.idx || d.idx.predef2 < 0) a.cs = a.csB;      // tidak ada kolom predef_2: People pakai predef_1 / reason desc
                     for (let i = 0; i < d.n; i++) { csM[i] = (a.month[i] >= 1 && a.month[i] <= 5) ? a.csB[i] : a.cs[i]; if (a.month[i]) mset.add(a.month[i]); }
                     a.csM = csM;
                     st.data = { a, n: d.n, labels: d.labels, months: [...mset].sort((x, y) => x - y), fileName: f.name };
@@ -5361,7 +5363,8 @@ ${lines.join('\n')}`;
         const out = {};
         NA_CH.forEach(c => {
             const st = NA.ch[c.key]; if (st.status !== 'ready') return;
-            const { a, n, labels } = st.data, arr = a[level], lab = labels[level] || [], cs = naCsArr(a);
+            const lk = level === 'city' ? 'branch' : level;   // format Mobile: city_kabupaten disimpan sebagai "branch"
+            const { a, n, labels } = st.data, arr = a[lk], lab = labels[lk] || [], cs = naCsArr(a);
             for (let i = 0; i < n; i++) {
                 const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i]) || (people && !cs[i])) continue;
                 const k = (lab[arr[i]] || '').trim() || '(kosong)';
@@ -5489,7 +5492,8 @@ ${lines.join('\n')}`;
         ['area', 'region', 'city'].forEach(k => document.getElementById('naWilLv_' + k).setAttribute('aria-pressed', String(lvl === k)));
         const out = {}, chans = NA_CH.filter(c => (sel === 'all' || sel === c.key) && NA.ch[c.key].status === 'ready');
         chans.forEach(c => {
-            const { a, n, labels } = NA.ch[c.key].data, arr = a[lvl], lab = labels[lvl] || [], cs = naCsArr(a);
+            const lk = lvl === 'city' ? 'branch' : lvl;
+            const { a, n, labels } = NA.ch[c.key].data, arr = a[lk], lab = labels[lk] || [], cs = naCsArr(a);
             for (let i = 0; i < n; i++) {
                 const s = a.nps[i]; if (!s || !ihMonthOk(a.month[i])) continue;
                 if (ihState.people && !cs[i]) continue;
